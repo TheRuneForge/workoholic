@@ -5,7 +5,7 @@
 [project]
 site_name = "Workoholic"
 site_description = "Applies for jobs on your behalf at StudentConsulting, at most ten per calendar month."
-repo_url = "https://github.com/DataRunesmith/workoholic"
+repo_url = "https://github.com/TheRuneForge/workoholic"
 docs_dir = "site-docs"
 nav = [
   { "Start" = "index.md" },
