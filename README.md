@@ -154,4 +154,22 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 
 `docker/entrypoint.sh` renderar och startar appen från miljövariabler i en container, med data i `/data`.
 
+## Så är repot uppbyggt
+
+- `apps/web` är Workern (`src`: inloggning, instrumentpanel, körning och automation, lagring, notiser och kvot) med tester bredvid koden.
+- `packages/core` och `packages/studentconsulting` är de delade paketen: kärnan och källan för StudentConsulting.
+- `wrangler.jsonc` har D1, R2, Workflows, Browser Rendering och en cron-trigger den 10–13 varje månad; `migrations/` innehåller D1-migreringarna.
+- `tools/` har `setup.mjs` (skapar saknade resurser och fyller i inställningarna vid Workers Builds), `deploy.sh`, `render.mjs`, `secrets.mjs`, `check-addresses.mjs` och dokumentationsverktygen.
+- `test/` innehåller rottesterna för `node --test`. `docker/` och `Dockerfile` kör appen i en container.
+
+## Kontinuerlig integration
+
+| Arbetsflöde | Utlösare | Gör |
+|---|---|---|
+| `ci.yml` | pull requests, `main` och merge queue | verifierar `actions.lock`, kör actionlint, installerar beroenden, kör testerna och typkontrollen, torrkör driftsättningen och kontrollerar adresser |
+| `pages.yml` | pull requests, `main` | bygger dokumentationen och publicerar den på GitHub Pages från `main` |
+| `security.yml` | pull requests, `main`, merge queue, varje vecka | Semgrep med SARIF-uppladdning |
+
+Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
+
 English: see [docs/eng/README.md](docs/eng/README.md).
