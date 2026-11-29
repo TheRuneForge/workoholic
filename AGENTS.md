@@ -28,3 +28,7 @@ GitHub status labels and summary states are metadata, not proof of the underlyin
 
 - Base conclusions on the underlying code, complete review context, full relevant logs, configuration, and reproducible checks—not on status labels alone.
 - State what was directly inspected, what was verified, and what remains uncertain. Never claim a finding is fixed or a check passed without supporting evidence.
+
+## Repository automation
+
+Read `docs/agents/repository-automation.md` before changing labels, assignees, security alert issues, the merge process or a dependency tool.
