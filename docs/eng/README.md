@@ -153,3 +153,21 @@ The script is safe to run again: existing resources are reused, and the encrypti
 - **Requirements:** Node 22.12 or newer (Node loads `setup.env` with `--env-file-if-exists`) and macOS, Linux or WSL. The scripts do not run directly on Windows.
 
 `docker/entrypoint.sh` renders and starts the app from environment variables in a container, with data in `/data`.
+
+## How the repository is organised
+
+- `apps/web` is the Worker (`src`: sign-in, dashboard, runs and automation, storage, notifications and quota) with tests next to the code.
+- `packages/core` and `packages/studentconsulting` are the shared packages: the core and the StudentConsulting source.
+- `wrangler.jsonc` has D1, R2, Workflows, Browser Rendering and a cron trigger on the 10th to the 13th of each month; `migrations/` holds the D1 migrations.
+- `tools/` has `setup.mjs` (creates missing resources and fills in the settings under Workers Builds), `deploy.sh`, `render.mjs`, `secrets.mjs`, `check-addresses.mjs` and the documentation tools.
+- `test/` holds the root tests for `node --test`. `docker/` and `Dockerfile` run the app in a container.
+
+## Continuous integration
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `ci.yml` | pull requests, `main` and the merge queue | verifies `actions.lock`, runs actionlint, installs dependencies, runs the tests and the typecheck, dry-runs the deployment and checks addresses |
+| `pages.yml` | pull requests, `main` | builds the documentation and publishes it to GitHub Pages from `main` |
+| `security.yml` | pull requests, `main`, the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
+
+Actions are pinned by commit SHA and recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.
