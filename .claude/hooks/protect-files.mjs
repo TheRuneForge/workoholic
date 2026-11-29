@@ -1,10 +1,10 @@
 // PreToolUse hook for file edits and Bash: AGENTS.md forbids changing workflows
-// (only Renovate and Dependabot may) and editing the lockfile by hand.
+// (only Dependabot may) and editing the lockfile by hand.
 // It fails closed: input it cannot parse is blocked.
 import { realpathSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 
-const WORKFLOWS = "workflows are not changed here (AGENTS.md: only Renovate and Dependabot may). Ask the owner first.";
+const WORKFLOWS = "workflows are not changed here (AGENTS.md: only Dependabot may). Ask the owner first.";
 const LOCKFILE = "never edit package-lock.json by hand. Use npm install or npm uninstall so npm updates it.";
 
 const block = (why) => {
