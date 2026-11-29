@@ -168,8 +168,8 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 |---|---|---|
 | `ci.yml` | pull requests, `main` och merge queue | verifierar `actions.lock`, kör actionlint, installerar beroenden, kör testerna och typkontrollen, torrkör driftsättningen och kontrollerar adresser |
 | `pages.yml` | pull requests, `main` | bygger dokumentationen och publicerar den på GitHub Pages från `main` |
-| `security.yml` | pull requests, `main`, merge queue, varje vecka | Semgrep med SARIF-uppladdning |
+| `security.yml` | pull requests, `main`, merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
 
-Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
+Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue.
 
 English: see [docs/eng/README.md](docs/eng/README.md).
