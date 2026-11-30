@@ -1,6 +1,6 @@
-import { MONTHLY_APPLICATION_TARGET, type JobCandidate } from "../../../packages/core/src/types";
+import { type JobCandidate } from "../../../packages/core/src/types";
 import type { StudentConsultingHistoricalApplication } from "../../../packages/studentconsulting/src/provider";
-import { buildActivityReportText } from "./activity-export";
+import { ensureMonthlyActivityExport } from "./activity-export";
 import { loadVerifiedReportApplications } from "./report-storage";
 import { withStudentConsultingProvider, type ProviderEnv } from "./providers";
 import { reconcileMonthlyApplicationSlotState } from "./quota";
@@ -100,7 +100,8 @@ export async function backfillStudentConsultingMonth(
   }
 
   const verified = await loadVerifiedReportApplications(env.DB, month);
-  const exportCreated = await ensureHistoricalExport(env.DB, month, verified);
+  const exportCreated =
+    (await ensureMonthlyActivityExport(env.DB, month, verified))?.created ?? false;
 
   return {
     month,
@@ -188,35 +189,4 @@ function normalizeApplicationTime(value: string, month: string): string {
     throw new Error(`BACKFILL_APPLICATION_TIME_OUTSIDE_MONTH: ${value}`);
   }
   return parsed.toISOString();
-}
-
-async function ensureHistoricalExport(
-  db: D1Database,
-  month: string,
-  applications: Awaited<ReturnType<typeof loadVerifiedReportApplications>>,
-): Promise<boolean> {
-  if (applications.length < MONTHLY_APPLICATION_TARGET) return false;
-  const existing = await db
-    .prepare("SELECT report_month FROM activity_report_exports WHERE report_month = ?")
-    .bind(month)
-    .first<{ report_month: string }>();
-  if (existing) return false;
-
-  const selected = applications.slice(0, MONTHLY_APPLICATION_TARGET);
-  const readyAt = selected[MONTHLY_APPLICATION_TARGET - 1].appliedAt;
-  await db
-    .prepare(
-      `INSERT INTO activity_report_exports
-       (report_month, target_count, item_count, content_text, ready_at)
-       VALUES (?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      month,
-      MONTHLY_APPLICATION_TARGET,
-      selected.length,
-      buildActivityReportText(selected),
-      readyAt,
-    )
-    .run();
-  return true;
 }

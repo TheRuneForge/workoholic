@@ -8,7 +8,7 @@ function getSafePort(value) {
   return String(parsed);
 }
 
-const port = getSafePort(process.env.PORT);
+const port = getSafePort(process.env.INNER_PORT ?? "18787");
 const url = `http://127.0.0.1:${port}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("0 9 10-13 * *")}`;
 
 function msUntilNextRun(now = new Date()) {

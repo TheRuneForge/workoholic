@@ -165,15 +165,30 @@ export async function saveRuntimeConfiguration(
   update: RuntimeConfigurationUpdate,
   updatedBy: string,
 ): Promise<void> {
+  // A save that loses a race is rebuilt from the newly stored row, so the other
+  // save's fields are merged instead of dropped.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (await saveRuntimeConfigurationOnce(env, update, updatedBy)) return;
+  }
+  throw new Error("Konfigurationen ändrades samtidigt av någon annan. Ladda om sidan och försök igen.");
+}
+
+async function saveRuntimeConfigurationOnce(
+  env: RuntimeConfigEnv,
+  update: RuntimeConfigurationUpdate,
+  updatedBy: string,
+): Promise<boolean> {
   // A partial dashboard update must never overwrite configuration that
   // cannot be decrypted (for example after an accidental key change).
-  // The ciphertext read here must still be stored when the update is written,
-  // so two overlapping saves cannot silently drop each other's fields.
+  const existing = await loadManagedRuntimeConfiguration(env);
+  // Read the ciphertext only after the load: the load may re-encrypt the row
+  // under a rotated key, and the guarded UPDATE must match what is stored now.
+  // It must still be stored when the update is written, so two overlapping
+  // saves cannot silently drop each other's fields.
   const before = await env.DB.prepare("SELECT ciphertext FROM runtime_configuration WHERE id = ?")
     .bind(CONFIG_ID)
     .first<{ ciphertext: string }>()
     .catch(() => null);
-  const existing = await loadManagedRuntimeConfiguration(env);
   const next: StoredRuntimeConfiguration = {
     ...(existing ?? {}),
     v: 1,
@@ -250,9 +265,7 @@ export async function saveRuntimeConfiguration(
       )
         .bind(CONFIG_ID, encrypted.ciphertext, encrypted.iv, CONFIG_VERSION, updatedBy)
         .run();
-  if (Number(result.meta?.changes ?? 0) !== 1) {
-    throw new Error("Konfigurationen ändrades samtidigt av någon annan. Ladda om sidan och försök igen.");
-  }
+  return Number(result.meta?.changes ?? 0) === 1;
 }
 
 async function loadManagedRuntimeConfiguration(

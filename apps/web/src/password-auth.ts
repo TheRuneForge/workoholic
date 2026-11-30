@@ -15,12 +15,10 @@ const SESSION_COOKIE = "jobb_session";
 const SESSION_SECONDS = 12 * 60 * 60;
 const MIN_PASSWORD_LENGTH = 16;
 const MAX_LOGIN_BODY_BYTES = 8 * 1024;
-// Each client IP has its own bucket. Every attempt also counts against one global
-// bucket, so a forged IP header cannot buy unlimited tries; it is large when an IP
-// is known (a flood must not lock the admin out cheaply) and smaller without one.
-const MAX_LOGIN_ATTEMPTS_PER_IP = 10;
-const MAX_LOGIN_ATTEMPTS_SHARED = 100;
-const MAX_LOGIN_ATTEMPTS_GLOBAL = 1000;
+// Every login attempt counts against one shared bucket. A per-IP bucket would
+// need a client IP that cannot be forged, and no header is trustworthy outside
+// the Cloudflare edge, so none is used.
+const MAX_LOGIN_ATTEMPTS = 100;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const encoder = new TextEncoder();
 
@@ -181,26 +179,19 @@ async function countAttempt(db: D1Database, key: string, limit: number): Promise
 }
 
 /**
- * Every attempt that is not already blocked counts against a global bucket, so a
- * forged client-IP header cannot buy unlimited tries; with an IP it first counts
- * against that IP's own bucket. Returns the key to clear after a successful login, or null if blocked.
+ * Counts the attempt against the shared bucket. Returns the key to clear after a
+ * successful login, or null if blocked.
  */
-async function reserveLoginAttempt(request: Request, env: PasswordAuthEnv): Promise<string | null> {
+async function reserveLoginAttempt(env: PasswordAuthEnv): Promise<boolean> {
   const db = env.DB;
   if (!db) throw new Error("Password login rate-limit storage is unavailable");
-  const ip = request.headers.get("CF-Connecting-IP")?.trim() ?? "";
-  const shared = await bucketKey("unknown");
-  // A client that is already blocked does not use up the global budget.
-  const ipKey = ip ? await bucketKey(ip) : shared;
-  const ipOk = ip ? await countAttempt(db, ipKey, MAX_LOGIN_ATTEMPTS_PER_IP) : true;
-  const sharedOk = ipOk
-    ? await countAttempt(db, shared, ip ? MAX_LOGIN_ATTEMPTS_GLOBAL : MAX_LOGIN_ATTEMPTS_SHARED)
-    : true;
+  const key = await bucketKey("shared");
+  const ok = await countAttempt(db, key, MAX_LOGIN_ATTEMPTS);
   await db.prepare("DELETE FROM dashboard_login_attempts WHERE window_started_at < ?")
     .bind(Date.now() - 24 * 60 * 60 * 1000)
     .run()
     .catch(() => undefined);
-  return sharedOk && ipOk ? ipKey : null;
+  return ok;
 }
 
 /** Login and logout routes for password mode; null for every other request. */
@@ -222,13 +213,13 @@ export async function passwordAuthRoute(
     const bodyRejection = await requestBodyRejection(request, MAX_LOGIN_BODY_BYTES);
     if (bodyRejection) return bodyRejection;
 
-    let attemptKey: string | null;
+    let allowed: boolean;
     try {
-      attemptKey = await reserveLoginAttempt(request, env);
+      allowed = await reserveLoginAttempt(env);
     } catch {
       return renderLoginPage("Inloggningsskyddet är tillfälligt otillgängligt. Försök igen senare.", 503);
     }
-    if (!attemptKey)
+    if (!allowed)
       return renderLoginPage(
         "För många inloggningsförsök. Vänta 15 minuter och försök igen.",
         429,
@@ -242,14 +233,6 @@ export async function passwordAuthRoute(
       return renderLoginPage(
         passwordAuthConfigured(env) ? "Fel lösenord." : "ADMIN_PASSWORD saknas eller är för kort.",
       );
-    }
-
-    try {
-      await env.DB!.prepare("DELETE FROM dashboard_login_attempts WHERE bucket_key = ?")
-        .bind(attemptKey)
-        .run();
-    } catch (error) {
-      console.error("Could not clear password login attempts", error);
     }
 
     const expiry = String(Math.floor(Date.now() / 1000) + SESSION_SECONDS);

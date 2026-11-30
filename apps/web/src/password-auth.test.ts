@@ -101,38 +101,34 @@ describe("password mode", () => {
     ).toBe(null);
     const otherPassword = { ...env, ADMIN_PASSWORD: "another long password" };
     expect(await passwordIdentity(at("/", { headers: { cookie } }), otherPassword)).toBe(null);
-    expect(rateLimit.attempts()).toBe(0);
+    expect(rateLimit.attempts()).toBeGreaterThan(0);
   });
 
-  it("blocks a request when the IP bucket is already over its limit", async () => {
-    const blocked = fakeDb(10, Date.now());
+  it("blocks a request when the shared bucket is full and ignores a forged client IP", async () => {
+    const full = fakeDb(100, Date.now());
     const response = await passwordAuthRoute(
       at("/auth/login", {
         method: "POST",
         headers: { "cf-connecting-ip": "203.0.113.7" },
         body: new URLSearchParams({ password: "wrong" }),
       }),
-      { ...env, DB: blocked.db },
+      { ...env, DB: full.db },
     );
     expect(response?.status).toBe(429);
     expect(response?.headers.get("retry-after")).toBe("900");
     expect(await response?.text()).toContain("För många inloggningsförsök");
-    expect(blocked.attempts()).toBe(11);
-  });
+    expect(full.attempts()).toBe(101);
 
-  it("uses a larger shared bucket when no client IP is known", async () => {
-    const shared = fakeDb(10, Date.now());
-    const response = await passwordAuthRoute(
-      at("/auth/login", { method: "POST", body: new URLSearchParams({ password: "wrong" }) }),
-      { ...env, DB: shared.db },
+    const open = fakeDb(10, Date.now());
+    const allowed = await passwordAuthRoute(
+      at("/auth/login", {
+        method: "POST",
+        headers: { "cf-connecting-ip": "198.51.100.9" },
+        body: new URLSearchParams({ password: "wrong" }),
+      }),
+      { ...env, DB: open.db },
     );
-    expect(response?.status).toBe(401);
-    const full = fakeDb(100, Date.now());
-    const blocked = await passwordAuthRoute(
-      at("/auth/login", { method: "POST", body: new URLSearchParams({ password: "wrong" }) }),
-      { ...env, DB: full.db },
-    );
-    expect(blocked?.status).toBe(429);
+    expect(allowed?.status).toBe(401);
   });
 
   it("rejects a session after logout and fails closed if revocations cannot be read", async () => {

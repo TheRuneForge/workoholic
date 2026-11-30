@@ -123,6 +123,12 @@ export async function loadActivityExport(
   if (!existing)
     return (await ensureMonthlyActivityExport(db, reportMonth, applications))?.row ?? null;
 
+  // The report was already delivered. If fewer verified applications are
+  // returned now than were exported, rebuilding would silently shorten it.
+  if (applications.length < existing.item_count) {
+    console.warn(`Activity export ${reportMonth} keeps its stored text: only ${applications.length} of ${existing.item_count} applications are verified now.`);
+    return existing;
+  }
   const content = buildActivityReportText(applications.slice(0, existing.item_count));
   await db
     .prepare("UPDATE activity_report_exports SET content_text = ? WHERE report_month = ?")

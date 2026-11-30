@@ -13,7 +13,8 @@ set -eu
 : "${BROWSER_MODE:=bundled}"
 case "$AUTH_MODE" in
   password)
-    [ "${#ADMIN_PASSWORD}" -ge 16 ] 2>/dev/null ||
+    password=${ADMIN_PASSWORD:-}
+    [ "${#password}" -ge 16 ] ||
       { echo "AUTH_MODE=password needs ADMIN_PASSWORD (at least 16 characters)." >&2; exit 1; } ;;
   cloudflare-access)
     [ -n "${CF_ACCESS_TEAM_DOMAIN:-}" ] && [ -n "${CF_ACCESS_AUD:-}" ] ||
@@ -94,7 +95,23 @@ env_line() {
 
 npx wrangler d1 migrations apply DB --local --persist-to /data --config wrangler.container.jsonc
 
+# wrangler listens on loopback only; the gateway is the public listener and does
+# not forward wrangler's own /cdn-cgi/handler/* routes (see docker/gateway.mjs).
+export INNER_PORT="${INNER_PORT:-18787}"
+# Not `exec`: the shell has to stay alive so the EXIT trap can remove the
+# secrets file when the container stops, and it forwards the stop signal.
+npx wrangler dev --local --persist-to /data --config wrangler.container.jsonc \
+  --ip 127.0.0.1 --port "$INNER_PORT" --test-scheduled \
+  --env-file "$vars" --show-interactive-dev-session=false &
+wrangler_pid=$!
+# The gateway is the only way in; if it stops, stop the container instead of
+# leaving a running Worker nobody can reach.
+(node docker/gateway.mjs || true; kill "$wrangler_pid" 2>/dev/null || true) &
 node docker/scheduler.mjs &
-exec npx wrangler dev --local --persist-to /data --config wrangler.container.jsonc \
-  --ip 0.0.0.0 --port "${PORT:-8787}" --test-scheduled \
-  --env-file "$vars" --show-interactive-dev-session=false
+trap 'kill "$wrangler_pid" 2>/dev/null || true' TERM INT
+status=0
+wait "$wrangler_pid" || status=$?
+# A stop signal ends the first wait early; wait again so wrangler can shut down.
+wait "$wrangler_pid" 2>/dev/null || status=$?
+kill $(jobs -p) 2>/dev/null || true
+exit "$status"

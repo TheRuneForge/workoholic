@@ -255,9 +255,22 @@ export default {
       }
 
       if (run.workflow_instance_id) {
-        const instance = await env.JOB_AUTOMATION.get(run.workflow_instance_id);
-        const workflowStatus = await instance.status();
+        // An instance that is gone (purged, or never created) has nothing to
+        // terminate; the run must still be marked as stopped.
+        let instance: Awaited<ReturnType<typeof env.JOB_AUTOMATION.get>> | null = null;
+        let workflowStatus: { status: string } | null = null;
+        try {
+          instance = await env.JOB_AUTOMATION.get(run.workflow_instance_id);
+          workflowStatus = await instance.status();
+        } catch (error) {
+          if (!/not.?found/i.test(error instanceof Error ? error.message : String(error))) {
+            return jsonError(error, 502);
+          }
+          instance = null;
+        }
         if (
+          instance &&
+          workflowStatus &&
           ["queued", "running", "paused", "waiting", "waitingForPause", "rollingBack"].includes(
             workflowStatus.status,
           )

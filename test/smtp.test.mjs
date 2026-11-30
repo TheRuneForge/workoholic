@@ -23,6 +23,7 @@ function smtpSession({
   direct = false,
   from = "from@example.com",
   to = "to@example.com",
+  password = "password",
 }) {
   const commands = [];
   const plainReplies = ["220 greeting\r\n", "250-localhost\r\n250 STARTTLS\r\n", ...startTlsChunks];
@@ -84,7 +85,7 @@ function smtpSession({
         SMTP_HOST: "smtp.example.com",
         SMTP_PORT: direct ? "465" : "587",
         SMTP_USER: "user",
-        SMTP_PASSWORD: "password",
+        SMTP_PASSWORD: password,
       }).send({ from, to, subject: "Test", text: "body" }),
     commands,
     get upgrades() {
@@ -170,4 +171,15 @@ test("parses display-name addresses and rejects trailing address input", async (
 
   const malformed = smtpSession({ to: "Recipient <to@example.com> trailing" });
   await assert.rejects(malformed.send(), /Ogiltig adress/);
+});
+
+test("rejects a sender with a line break so no header can be injected", async () => {
+  const injected = smtpSession({ from: "X\r\nBcc: victim@example.com <from@example.com>" });
+  await assert.rejects(injected.send(), /Ogiltig avsändare/);
+});
+
+test("encodes SMTP credentials as UTF-8 instead of throwing on non-Latin-1 characters", async () => {
+  const session = smtpSession({ password: "p€ss" });
+  await session.send();
+  assert.ok(session.commands.includes(`${Buffer.from("p€ss", "utf8").toString("base64")}\r\n`));
 });
