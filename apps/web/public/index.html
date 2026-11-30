@@ -28,7 +28,6 @@
           </select></label
         >
         <!-- The POST route enforces same-origin Origin/Referer validation before logout. -->
-        <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
         <form action="/auth/logout" method="post">
           <button class="secondary" type="submit">Logga ut</button>
         </form>
