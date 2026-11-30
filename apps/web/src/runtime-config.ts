@@ -180,15 +180,11 @@ async function saveRuntimeConfigurationOnce(
 ): Promise<boolean> {
   // A partial dashboard update must never overwrite configuration that
   // cannot be decrypted (for example after an accidental key change).
-  const existing = await loadManagedRuntimeConfiguration(env);
-  // Read the ciphertext only after the load: the load may re-encrypt the row
-  // under a rotated key, and the guarded UPDATE must match what is stored now.
-  // It must still be stored when the update is written, so two overlapping
-  // saves cannot silently drop each other's fields.
-  const before = await env.DB.prepare("SELECT ciphertext FROM runtime_configuration WHERE id = ?")
-    .bind(CONFIG_ID)
-    .first<{ ciphertext: string }>()
-    .catch(() => null);
+  // The merge base and the guard come from the same read, so the guarded UPDATE
+  // only succeeds if nothing was stored in between. If the load re-encrypted the
+  // row under a rotated key, the guard no longer matches and the save is retried
+  // against the re-encrypted row.
+  const { config: existing, ciphertext: guard } = await loadManagedRuntimeConfigurationWithGuard(env);
   const next: StoredRuntimeConfiguration = {
     ...(existing ?? {}),
     v: 1,
@@ -250,13 +246,13 @@ async function saveRuntimeConfigurationOnce(
   const { current } = await resolveConfigKeys(env);
   const encrypted = await encryptConfiguration(current, next);
 
-  const result = before
+  const result = guard !== null
     ? await env.DB.prepare(
         `UPDATE runtime_configuration
          SET ciphertext = ?, iv = ?, schema_version = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND ciphertext = ?`,
       )
-        .bind(encrypted.ciphertext, encrypted.iv, CONFIG_VERSION, updatedBy, CONFIG_ID, before.ciphertext)
+        .bind(encrypted.ciphertext, encrypted.iv, CONFIG_VERSION, updatedBy, CONFIG_ID, guard)
         .run()
     : await env.DB.prepare(
         `INSERT OR IGNORE INTO runtime_configuration
@@ -271,6 +267,14 @@ async function saveRuntimeConfigurationOnce(
 async function loadManagedRuntimeConfiguration(
   env: RuntimeConfigEnv,
 ): Promise<(StoredRuntimeConfiguration & { updatedAt?: string }) | null> {
+  return (await loadManagedRuntimeConfigurationWithGuard(env)).config;
+}
+
+/** The decrypted configuration together with the exact ciphertext it was decrypted from. */
+async function loadManagedRuntimeConfigurationWithGuard(env: RuntimeConfigEnv): Promise<{
+  config: (StoredRuntimeConfiguration & { updatedAt?: string }) | null;
+  ciphertext: string | null;
+}> {
   let row: RuntimeConfigurationRow | null;
   try {
     row = await env.DB.prepare(
@@ -288,7 +292,7 @@ async function loadManagedRuntimeConfiguration(
     }
     throw error;
   }
-  if (!row) return null;
+  if (!row) return { config: null, ciphertext: null };
 
   const keys = await resolveConfigKeys(env);
   let decrypted = await decryptConfiguration(keys.current, row);
@@ -308,7 +312,7 @@ async function loadManagedRuntimeConfiguration(
   if (parsed.v !== CONFIG_VERSION) {
     throw new Error("Den lagrade runtime-konfigurationen har en okänd version.");
   }
-  return { ...parsed, updatedAt: row.updated_at };
+  return { config: { ...parsed, updatedAt: row.updated_at }, ciphertext: row.ciphertext };
 }
 
 function buildConfigurationView(

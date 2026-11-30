@@ -7,6 +7,7 @@ import net from "node:net";
 
 const listenPort = Number(process.env.PORT || 8787);
 const targetPort = Number(process.env.INNER_PORT || 18787);
+const UPSTREAM_IDLE_MS = 5 * 60 * 1000;
 
 export function isBlockedPath(rawUrl) {
   // Not `new URL()`: it reads "//cdn-cgi/..." as a host name. Take the raw path,
@@ -40,12 +41,24 @@ export function createGateway(target = targetPort) {
       return;
     }
     const upstream = http.request(
-      { host: "127.0.0.1", port: target, method: req.method, path: req.url, headers: req.headers },
+      {
+        host: "127.0.0.1",
+        port: target,
+        method: req.method,
+        path: req.url,
+        headers: req.headers,
+        timeout: UPSTREAM_IDLE_MS,
+      },
       (response) => {
         res.writeHead(response.statusCode ?? 502, response.headers);
         response.pipe(res);
       },
     );
+    // A hung wrangler or a client that went away must not hold the request open.
+    upstream.on("timeout", () => upstream.destroy());
+    res.on("close", () => {
+      if (!res.writableFinished) upstream.destroy();
+    });
     upstream.on("error", () => {
       if (!res.headersSent) res.writeHead(502, { "content-type": "text/plain" });
       res.end("Bad gateway");
