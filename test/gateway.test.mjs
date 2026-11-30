@@ -3,7 +3,7 @@ import http from "node:http";
 import test from "node:test";
 import { createGateway, isBlockedPath } from "../docker/gateway.mjs";
 
-test("blocks wrangler's own handler routes in every spelling", () => {
+test("blocks wrangler's own /cdn-cgi/ routes in every spelling", () => {
   for (const path of [
     "/cdn-cgi/handler/scheduled?cron=x",
     "/CDN-CGI/handler/scheduled",
@@ -12,10 +12,15 @@ test("blocks wrangler's own handler routes in every spelling", () => {
     "/a/../cdn-cgi/handler/scheduled",
     "http://example.com/cdn-cgi/handler/scheduled",
     "*",
+    "/cdn-cgi/explorer",
+    "/cdn-cgi/local/explorer/api/d1",
+    "/cdn-cgi/mf/scheduled",
+    "/cdn-cgi/",
   ]) {
     assert.equal(isBlockedPath(path), true, path);
   }
   assert.equal(isBlockedPath("/cdn-cgi/access/logout"), false);
+  assert.equal(isBlockedPath("/cdn-cgi/access/logout/x"), true);
   assert.equal(isBlockedPath("/api/runs"), false);
 });
 

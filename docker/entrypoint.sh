@@ -96,7 +96,7 @@ env_line() {
 npx wrangler d1 migrations apply DB --local --persist-to /data --config wrangler.container.jsonc
 
 # wrangler listens on loopback only; the gateway is the public listener and does
-# not forward wrangler's own /cdn-cgi/handler/* routes (see docker/gateway.mjs).
+# not forward wrangler's own /cdn-cgi/* routes (see docker/gateway.mjs).
 export INNER_PORT="${INNER_PORT:-18787}"
 # Not `exec`: the shell has to stay alive so the EXIT trap can remove the
 # secrets file when the container stops, and it forwards the stop signal.

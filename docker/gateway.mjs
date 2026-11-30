@@ -1,7 +1,7 @@
-// Public listener of the container. `wrangler dev --test-scheduled` answers
-// /cdn-cgi/handler/* itself, before the Worker's authentication runs, so wrangler
-// only listens on loopback and this gateway forwards everything except those
-// paths. scheduler.mjs talks to wrangler directly on loopback.
+// Public listener of the container. `wrangler dev` answers /cdn-cgi/* itself
+// (scheduled triggers, the local explorer API for D1, the inspector), before the
+// Worker's authentication runs, so wrangler only listens on loopback and this
+// gateway forwards everything except those paths. scheduler.mjs talks to wrangler directly on loopback.
 import http from "node:http";
 import net from "node:net";
 
@@ -26,7 +26,11 @@ export function isBlockedPath(rawUrl) {
     if (segment === "..") resolved.pop();
     else resolved.push(segment);
   }
-  return resolved[0] === "cdn-cgi" && resolved[1] === "handler";
+  // Everything under /cdn-cgi/ is wrangler's own (scheduled triggers, the local
+  // explorer API for D1, the inspector) and runs before the Worker's login. The
+  // one exception is the Worker's own sign-out route.
+  if (resolved[0] !== "cdn-cgi") return false;
+  return !(resolved.length === 3 && resolved[1] === "access" && resolved[2] === "logout");
 }
 
 export function createGateway(target = targetPort) {
