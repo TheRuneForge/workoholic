@@ -39,5 +39,5 @@ Dependabot (`.github/dependabot.yml`) updates workflow actions, with a 7-day coo
 
 ## Workflow pins
 
-Every action is pinned by commit SHA with the version in a comment. Dependabot keeps the pins up to date. No CI check enforces the pinning, so look at each new `uses:` line in review.
+Every action must be pinned by commit SHA, with the version in a comment. Dependabot keeps the pins up to date. There is no `actions.lock` any more, and no CI check verifies the pinning, so check each new `uses:` line in review.
 
