@@ -103,11 +103,9 @@ describe("dashboard-managed runtime configuration", () => {
     expect(state.storedRow()).toBeNull();
   });
 
-  it("refuses a save when the stored configuration changed meanwhile", async () => {
-    const state = fakeDb();
-    await saveRuntimeConfiguration(env(state.db), { studentConsultingAutoSubmit: false }, "a@example.test");
-    let raced = false;
-    const racing = {
+  function racingDb(state: ReturnType<typeof fakeDb>, races: number) {
+    let remaining = races;
+    return {
       prepare(sql: string) {
         const statement = state.db.prepare(sql);
         if (!sql.includes("SET ciphertext = ?, iv = ?, schema_version")) return statement;
@@ -115,11 +113,11 @@ describe("dashboard-managed runtime configuration", () => {
         return {
           bind: (...args: unknown[]) => ({
             run: async () => {
-              if (!raced) {
-                raced = true;
+              if (remaining > 0) {
+                remaining -= 1;
                 await saveRuntimeConfiguration(
                   env(state.db),
-                  { studentConsultingAutoSubmit: false, jobIncludeTerms: "other" },
+                  { studentConsultingAutoSubmit: false, jobExcludeTerms: `other ${remaining}` },
                   "c@example.test",
                 );
               }
@@ -129,8 +127,30 @@ describe("dashboard-managed runtime configuration", () => {
         };
       },
     } as unknown as D1Database;
+  }
+
+  it("retries a save that lost a race and keeps the other save's fields", async () => {
+    const state = fakeDb();
+    await saveRuntimeConfiguration(env(state.db), { studentConsultingAutoSubmit: false }, "a@example.test");
+    await saveRuntimeConfiguration(
+      env(racingDb(state, 1)),
+      { studentConsultingAutoSubmit: false, jobIncludeTerms: "mine" },
+      "b@example.test",
+    );
+    const loaded = await resolveRuntimeConfiguration(env(state.db));
+    expect(loaded.env.JOB_INCLUDE_TERMS).toBe("mine");
+    expect(loaded.env.JOB_EXCLUDE_TERMS).toBe("other 0");
+  });
+
+  it("refuses a save that keeps losing the race", async () => {
+    const state = fakeDb();
+    await saveRuntimeConfiguration(env(state.db), { studentConsultingAutoSubmit: false }, "a@example.test");
     await expect(
-      saveRuntimeConfiguration(env(racing), { studentConsultingAutoSubmit: false, jobIncludeTerms: "mine" }, "b@example.test"),
+      saveRuntimeConfiguration(
+        env(racingDb(state, 5)),
+        { studentConsultingAutoSubmit: false, jobIncludeTerms: "mine" },
+        "b@example.test",
+      ),
     ).rejects.toThrow(/ändrades samtidigt/);
   });
 

@@ -5,7 +5,9 @@ What the repository does by itself, and what it needs from the owner. Read this 
 ## Merging
 
 - When a pull request is ready, enable auto-merge on it (`gh pr merge --auto --squash`). The queue updates the branch against `main`, runs the checks on the merge group and merges when everything is green.
-- A pull request that changes `.github/workflows/`, the scripts they run in `.github/scripts/` or `.github/CODEOWNERS` itself needs a review by the owner named in `.github/CODEOWNERS`. Nothing else is covered, so other changes need no code-owner review.
+- A pull request that changes `.github/workflows/`, the scripts they run in `.github/scripts/` or `.github/CODEOWNERS` itself needs a review by the owner named in `.github/CODEOWNERS`, and agents change those files only when the owner has asked for it (see `AGENTS.md`). Nothing else is covered, so other changes need no code-owner review.
+- The ruleset `Protect main` allows squash merges only, keeps history linear, forbids force pushes and deletion of `main`, requires every review thread to be resolved and CodeQL to pass, and merges through the merge queue.
+- A pull request that is ready for review and becomes conflicting is not fixed by a push. Open a new draft pull request with the fix (see `AGENTS.md`).
 - The ruleset lives in the repository settings, not in a file. A workflow that gates a merge must also trigger on `merge_group`, or the queue never sees its result.
 
 ## Labels
@@ -34,7 +36,8 @@ Public repositories keep details out of the issue: a Dependabot issue carries on
 ## Dependencies
 
 Dependabot (`.github/dependabot.yml`) updates workflow actions, with a 7-day cooldown, the `dependencies` label and the owner as assignee.
+
 ## Workflow pins
 
-Every action is pinned by commit SHA with the version in a comment.
+Every action must be pinned by commit SHA, with the version in a comment. Dependabot keeps the pins up to date. GitHub enforces this with the repository setting that requires actions to be pinned to a full-length commit SHA, so an unpinned action does not run. There is no `actions.lock` any more.
 
