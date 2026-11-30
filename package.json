@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=junit.xml test/*.test.mjs && npm run test --workspaces --if-present",
+    "test": "node --test --test-reporter=spec test/*.test.mjs && npm run test --workspaces --if-present",
     "dev": "npm run dev --workspace @workoholic/web",
     "setup:cloudflare": "node --env-file-if-exists=setup.env tools/setup.mjs",
     "secrets:push": "node --env-file-if-exists=setup.env tools/secrets.mjs"

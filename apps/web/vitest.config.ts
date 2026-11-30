@@ -7,7 +7,6 @@ export default defineConfig({
     reporters: [
       "default",
       ...(process.env.GITHUB_ACTIONS === "true" ? ["github-actions"] : []),
-      "@mergifyio/vitest",
     ],
   },
 });

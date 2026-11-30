@@ -109,9 +109,6 @@ Under Settings → Build → Branch control ska Enable Preview Builds vara avst�
 
 ```sh
 npm ci --legacy-peer-deps
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements-test.txt
 npm test
 npm run typecheck
 ```
