@@ -163,7 +163,7 @@ The script is safe to run again: existing resources are reused, and the encrypti
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `ci.yml` | pull requests, `main` and the merge queue | verifies `actions.lock`, runs actionlint, installs dependencies, runs the tests and the typecheck, dry-runs the deployment and checks addresses |
+| `ci.yml` | the merge queue | verifies `actions.lock`, runs actionlint, installs dependencies, runs the tests and the typecheck, dry-runs the deployment and checks addresses |
 | `pages.yml` | pull requests, `main` | builds the documentation and publishes it to GitHub Pages from `main` |
 | `security.yml` | pull requests, `main`, the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
 

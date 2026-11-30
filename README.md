@@ -163,7 +163,7 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
-| `ci.yml` | pull requests, `main` och merge queue | verifierar `actions.lock`, kör actionlint, installerar beroenden, kör testerna och typkontrollen, torrkör driftsättningen och kontrollerar adresser |
+| `ci.yml` | merge queue | verifierar `actions.lock`, kör actionlint, installerar beroenden, kör testerna och typkontrollen, torrkör driftsättningen och kontrollerar adresser |
 | `pages.yml` | pull requests, `main` | bygger dokumentationen och publicerar den på GitHub Pages från `main` |
 | `security.yml` | pull requests, `main`, merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
 
