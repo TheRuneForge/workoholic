@@ -19,10 +19,4 @@ RUN mkdir -p /data /srv && chown ubuntu:ubuntu /data /srv
 USER ubuntu
 VOLUME /data
 EXPOSE 8787
-# Node asks the app (the image has no curl); the script reads the port the entrypoint wrote
-# and probes /api/health.
-# /api/health answers before authentication. The start period covers the D1 migrations and
-# wrangler's first start.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
-  CMD ["node", "docker/healthcheck.mjs"]
 ENTRYPOINT ["sh", "docker/entrypoint.sh"]
