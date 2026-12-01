@@ -106,6 +106,8 @@ npx wrangler dev --local --persist-to /data --config wrangler.container.jsonc \
 wrangler_pid=$!
 # The gateway is the only way in; if it stops, stop the container instead of
 # leaving a running Worker nobody can reach.
+# The health check reads the port the gateway listens on from this file.
+printf '%s\n' "${PORT:-8787}" >/tmp/gateway-port
 (node docker/gateway.mjs || true; kill "$wrangler_pid" 2>/dev/null || true) &
 node docker/scheduler.mjs &
 trap 'kill "$wrangler_pid" 2>/dev/null || true' TERM INT

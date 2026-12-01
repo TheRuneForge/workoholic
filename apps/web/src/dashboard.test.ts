@@ -158,9 +158,11 @@ describe("dashboard assets", () => {
     expect(html).not.toContain("challenges.cloudflare.com");
   });
 
-  it("exposes logout through the Access logout route", () => {
-    expect(html).toContain('action="/auth/logout"');
+  it("exposes logout as a button that posts to the logout route, not as a form", () => {
+    expect(html).toContain('id="logout"');
     expect(html).toContain("Logga ut");
+    expect(html).not.toContain("<form");
+    expect(dashboardJs).toContain('fetch("/auth/logout", { method: "POST"');
   });
 
   it("styles every view and theme", () => {

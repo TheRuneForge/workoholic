@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // Assembles the documentation from README.md, docker/README.md and docs/:
 //
-//   node tools/docs-site.mjs && zensical build    # the site, in site-docs/
+//   node tools/docs-site.mjs && mkdocs build      # the site, in site-docs/
 //   node tools/docs-site.mjs --wiki <dir>         # the GitHub wiki, in <dir>
 //
 // README.md becomes the start page and docker/README.md the Docker page; docs/
 // is included as it is, except docs/agents/, which is written for coding agents.
-// docs/eng/ is the English mirror: eng/index.md mirrors README.md, eng/docker.md
-// mirrors docker/README.md and the other pages keep the Swedish file names.
+// docs/sv/ is the Swedish copy: sv/README.md mirrors README.md and the other
+// pages keep the English file names.
 // Links between those files are rewritten to the pages they become, and links
 // to anything else in the repo point to the file on GitHub, so every link works
-// on the site and in the wiki. The repo address is repo_url in zensical.toml,
+// on the site and in the wiki. The repo address is repo_url in mkdocs.yml,
 // and the page titles and their order come from nav there. The README line that
-// links to the site itself ("**Dokumentation:** ...") is left out.
+// links to the site itself ("**Documentation:** ...") is left out.
 //
 // The wiki is a one-way mirror: its pages are flat (Home, Docker and one page
 // per nav title), with _Sidebar.md for the menu and _Footer.md saying where to
@@ -134,13 +134,13 @@ const protectedRoots = [
 if (protectedRoots.some((path) => out === path || isWithin(out, path) || isWithin(path, out))) {
   throw new Error("output directory must not overlap source directories");
 }
-const config = readFileSync("zensical.toml", "utf8");
-const repoUrl = config.match(/^repo_url\s*=\s*"([^"]+)"/m)?.[1];
-if (!repoUrl) throw new Error("repo_url is missing in zensical.toml");
+const config = readFileSync("mkdocs.yml", "utf8");
+const repoUrl = config.match(/^repo_url:\s*(\S+)/m)?.[1];
+if (!repoUrl) throw new Error("repo_url is missing in mkdocs.yml");
 
-// Site path -> title, from nav entries like { "Arkitektur" = "architecture.md" }.
+// Site path -> title, from nav entries like "  - Architecture: architecture.md".
 const titles = new Map(
-  [...config.matchAll(/\{\s*"([^"]+)"\s*=\s*"([^"]+\.md)"\s*\}/g)].map(([, t, f]) => [f, t]),
+  [...config.matchAll(/^\s*-\s+([^:#\n]+?):\s*(\S+\.md)\s*$/gm)].map(([, t, f]) => [f, t]),
 );
 titles.set("index.md", "Home");
 
@@ -162,11 +162,11 @@ const walk = (dir) => {
 };
 if (existsSync("docs")) walk("docs");
 
-// Wiki page names are flat: the nav title with spaces as hyphens. The English
-// mirror in docs/eng/ gets an "English-" prefix so its pages never collide with
-// the Swedish ones (both have a Home and a Docker page, for example).
+// Wiki page names are flat: the nav title with spaces as hyphens. The Swedish
+// copy in docs/sv/ gets a "Svenska-" prefix so its pages never collide with
+// the English ones (both have a Home and a Docker page, for example).
 const wikiName = (page) =>
-  (page.startsWith("eng/") ? "English-" : "") +
+  (page.startsWith("sv/") ? "Svenska-" : "") +
   (titles.get(page) ?? posix.basename(page, ".md")).replace(/[\s/]+/g, "-");
 const onWiki = (page) => page.endsWith(".md");
 
@@ -185,7 +185,7 @@ const rewrite = (src, dst, text) => {
   let fenced = false;
   return text
     .split("\n")
-    .filter((line) => !(src === "README.md" && line.startsWith("**Dokumentation:**")))
+    .filter((line) => !(src === "README.md" && line.startsWith("**Documentation:**")))
     .map((line) => {
       if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
       if (fenced) return line;
@@ -213,15 +213,15 @@ if (wiki) {
     .filter((page) => [...pages.values()].includes(page))
     .map((page) => {
       const title = page === "index.md" ? "Start" : titles.get(page);
-      return `- [${page.startsWith("eng/") ? `English: ${title}` : title}](${wikiName(page)})`;
+      return `- [${page.startsWith("sv/") ? `Svenska: ${title}` : title}](${wikiName(page)})`;
     });
   writeFileSync(
     posix.join(out, "_Sidebar.md"),
-    [...menu, `- [Källkod på GitHub](${repoUrl}#readme)`, ""].join("\n"),
+    [...menu, `- [Source code on GitHub](${repoUrl}#readme)`, ""].join("\n"),
   );
   writeFileSync(
     posix.join(out, "_Footer.md"),
-    `Wikin speglas automatiskt från [repot](${repoUrl}) (\`README.md\`, \`docker/README.md\` och \`docs/\`) vid varje merge till \`main\`. Ändra där; ändringar här skrivs över.\n`,
+    `The wiki is mirrored automatically from the [repository](${repoUrl}) (\`README.md\`, \`docker/README.md\` and \`docs/\`) on every merge to \`main\`. Make changes there; changes made here are overwritten.\n`,
   );
 }
 console.log(`${out}/: ${count} pages`);

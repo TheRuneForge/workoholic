@@ -20,26 +20,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Node.js, npm and Python from Ubuntu APT
+      - name: Install Node.js, npm and MkDocs from Ubuntu APT
         run: |
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends --allow-downgrades \
-            nodejs=22.22.1+dfsg+~cs22.19.15-1ubuntu1 \
-            npm=9.2.0~ds3-1 \
-            python3=3.14.3-0ubuntu2 \
-            python3.14=3.14.4-1 \
-            python3.14-minimal=3.14.4-1 \
-            libpython3.14-minimal=3.14.4-1 \
-            libpython3.14-stdlib=3.14.4-1 \
-            python3-venv=3.14.3-0ubuntu2 \
-            python3.14-venv=3.14.4-1
+            'nodejs=22.22.*' \
+            'npm=9.2.*' \
+            'mkdocs=1.6.*' \
+            'mkdocs-material=9.6.*'
           echo /usr/bin >> "$GITHUB_PATH"
-      - name: Install documentation dependencies
-        run: |
-          python3 -m venv "$RUNNER_TEMP/docs-venv"
-          "$RUNNER_TEMP/docs-venv/bin/pip" install --no-deps -r requirements-docs.txt
       - run: node tools/docs-site.mjs
-      - run: '"$RUNNER_TEMP/docs-venv/bin/zensical" build --clean --strict'
+      - run: mkdocs build --clean --strict
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

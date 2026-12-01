@@ -1071,6 +1071,14 @@ document.querySelectorAll("[data-tab]").forEach(function (a) {
 window.onhashchange = function () {
   tab((location.hash || "#overview").slice(1));
 };
+// The POST route enforces same-origin Origin validation before it signs out. The
+// redirect it answers with (the Access logout route, or the sign-in page) is
+// followed by the browser; the page then reloads into whatever sign-in applies.
+document.getElementById("logout").onclick = function () {
+  fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).finally(function () {
+    location.assign("/");
+  });
+};
 document.getElementById("closeRun").onclick = function () {
   document.getElementById("runDialog").close();
 };
