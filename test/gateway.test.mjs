@@ -105,3 +105,31 @@ test("drops hop-by-hop headers and the headers Connection names", () => {
   );
   assert.equal(withoutHopByHop({ connection: "host, cookie", host: "h", cookie: "c" }).host, "h");
 });
+
+test("tunnels an accepted upgrade and delivers the last bytes before closing", async () => {
+  const upstream = http.createServer();
+  upstream.on("upgrade", (req, socket) => {
+    socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n");
+    setTimeout(() => socket.end("last-frame"), 50);
+  });
+  await listen(upstream);
+  const gateway = createGateway(upstream.address().port);
+  await listen(gateway);
+  try {
+    const received = await new Promise((resolve, reject) => {
+      const client = net.connect(gateway.address().port, "127.0.0.1", () => {
+        client.write("GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n");
+      });
+      let data = "";
+      client.on("data", (chunk) => (data += chunk));
+      client.on("close", () => resolve(data));
+      client.on("error", reject);
+      setTimeout(() => { client.destroy(); reject(new Error("tunnel did not close")); }, 3000).unref();
+    });
+    assert.match(received, /^HTTP\/1\.1 101/);
+    assert.ok(received.endsWith("last-frame"));
+  } finally {
+    gateway.close();
+    upstream.close();
+  }
+});

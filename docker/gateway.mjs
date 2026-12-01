@@ -5,6 +5,7 @@
 // everything under /cdn-cgi/ except the Worker's own sign-out route.
 // scheduler.mjs talks to wrangler directly on loopback.
 import http from "node:http";
+import { pipeline } from "node:stream";
 
 const listenPort = Number(process.env.PORT || 8787);
 const targetPort = Number(process.env.INNER_PORT || 18787);
@@ -82,15 +83,17 @@ export function createGateway(target = targetPort) {
     // The body is streamed, so a chunked request keeps its framing for every
     // method, not only those Node chunks by default.
     const headers = withoutHopByHop(req.headers);
-    if (/chunked/i.test(String(req.headers["transfer-encoding"] ?? ""))) {
-      headers["transfer-encoding"] = "chunked";
-    }
+    const coding = String(req.headers["transfer-encoding"] ?? "");
+    if (/(^|,)\s*chunked\s*$/i.test(coding)) headers["transfer-encoding"] = coding;
     const upstream = http.request(
       { ...upstreamOptions(req, target, headers), timeout: UPSTREAM_IDLE_MS },
       (response) => {
         const out = withoutHopByHop(response.headers);
         // A 426 must still say which protocol to upgrade to.
-        if (response.statusCode === 426 && response.headers.upgrade) out.upgrade = response.headers.upgrade;
+        if (response.statusCode === 426 && response.headers.upgrade) {
+          out.upgrade = response.headers.upgrade;
+          out.connection = "Upgrade";
+        }
         res.writeHead(response.statusCode ?? 502, out);
         response.on("error", () => res.destroy());
         response.on("aborted", () => res.destroy());
@@ -133,11 +136,10 @@ export function createGateway(target = targetPort) {
       socket.write(`${lines.join("\r\n")}\r\n\r\n`);
       socket.write(upstreamHead);
       upstreamSocket.write(head);
-      socket.pipe(upstreamSocket).pipe(socket);
-      socket.on("close", () => upstreamSocket.destroy());
-      upstreamSocket.on("close", () => socket.destroy());
-      socket.on("error", () => upstreamSocket.destroy());
-      upstreamSocket.on("error", () => socket.destroy());
+      // pipeline ends each side after the other has flushed, and destroys both
+      // when one of them dies, so a final frame is not cut off.
+      pipeline(socket, upstreamSocket, () => {});
+      pipeline(upstreamSocket, socket, () => {});
     });
     upstream.on("response", (response) => {
       response.resume();
