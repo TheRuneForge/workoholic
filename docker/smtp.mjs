@@ -10,6 +10,10 @@ function encodeHeader(value) {
     : `=?UTF-8?B?${btoa(String.fromCodePoint(...new TextEncoder().encode(value)))}?=`;
 }
 
+function base64Utf8(value) {
+  return btoa(String.fromCodePoint(...new TextEncoder().encode(value)));
+}
+
 function base64Lines(text) {
   const b64 = btoa(String.fromCodePoint(...new TextEncoder().encode(text)));
   return b64.replace(/.{1,76}/g, "$&\r\n").trimEnd();
@@ -35,6 +39,8 @@ export function smtpBinding(env) {
   const port = Number(env.SMTP_PORT || 587);
   return {
     async send(message) {
+      // A display name must not be able to add headers.
+      if (/[\r\n]/.test(message.from)) throw new Error("Ogiltig avsändare: radbrytning i adressen.");
       const recipients = (Array.isArray(message.to) ? message.to : [message.to]).map(address);
       const boundary = `jobb-${crypto.randomUUID()}`;
       const parts = [
@@ -111,9 +117,9 @@ export function smtpBinding(env) {
         if (env.SMTP_USER) {
           await write("AUTH LOGIN");
           await expect(334, "AUTH");
-          await write(btoa(env.SMTP_USER));
+          await write(base64Utf8(env.SMTP_USER));
           await expect(334, "AUTH användare");
-          await write(btoa(env.SMTP_PASSWORD ?? ""));
+          await write(base64Utf8(env.SMTP_PASSWORD ?? ""));
           await expect(235, "inloggning");
         }
         await write(`MAIL FROM:<${address(message.from)}>`);
