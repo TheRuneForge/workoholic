@@ -2,7 +2,13 @@
 // The Worker runs first (run_worker_first) so Access is verified before any of
 // them is returned, and the security headers are added here.
 
-const DASHBOARD_PATHS = new Set(["/", "/assets/dashboard.css", "/assets/dashboard.js"]);
+const DASHBOARD_PATHS = new Set([
+  "/",
+  "/setup",
+  "/assets/dashboard.css",
+  "/assets/dashboard.js",
+  "/assets/setup.js",
+]);
 
 const DASHBOARD_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -16,7 +22,8 @@ export async function serveDashboardAsset(request: Request, assets: Fetcher): Pr
   const headers = new Headers(response.headers);
   headers.set("cache-control", "no-store");
   headers.set("x-content-type-options", "nosniff");
-  if (new URL(request.url).pathname === "/") {
+  const pathname = new URL(request.url).pathname;
+  if (pathname === "/" || pathname === "/setup") {
     headers.set("content-security-policy", DASHBOARD_CSP);
     headers.set("referrer-policy", "no-referrer");
   }
