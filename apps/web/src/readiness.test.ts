@@ -131,20 +131,15 @@ describe("readiness", () => {
       WORKOHOLIC_CONFIG_KEY: "config-key-for-tests-0123456789abcdef",
     });
     expect(response.status).toBe(503);
-    await expect(response.json()).resolves.toMatchObject({
-      status: "degraded",
-      checks: {
-        database: true,
-        dashboardAuth: false,
-        runtimeConfiguration: true,
-      },
-    });
+    await expect(response.json()).resolves.toEqual({ status: "degraded" });
   });
 
   it("fails closed when dashboard auth is missing", async () => {
     const response = await readinessResponse(fakeDb(), {});
     expect(response.status).toBe(503);
-    await expect(response.json()).resolves.toMatchObject({
+    await expect(response.json()).resolves.toEqual({ status: "degraded" });
+    const detailed = await readinessResponse(fakeDb(), {}, true);
+    await expect(detailed.json()).resolves.toMatchObject({
       status: "degraded",
       checks: {
         database: true,
