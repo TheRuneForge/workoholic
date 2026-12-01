@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import net from "node:net";
 import test from "node:test";
-import { createGateway, isBlockedPath } from "../docker/gateway.mjs";
+import { createGateway, isBlockedPath, withoutHopByHop } from "../docker/gateway.mjs";
 
 const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
@@ -32,8 +32,10 @@ test("blocks wrangler's own /cdn-cgi/ routes in every spelling", () => {
 
 test("forwards other requests and answers 404 for /cdn-cgi/ routes", async () => {
   const seen = [];
+  let seenHeaders = {};
   const upstream = http.createServer((req, res) => {
     seen.push(req.url);
+    seenHeaders = req.headers;
     res.writeHead(200, { "content-type": "text/plain" }).end("upstream");
   });
   await listen(upstream);
@@ -42,6 +44,18 @@ test("forwards other requests and answers 404 for /cdn-cgi/ routes", async () =>
   const base = `http://127.0.0.1:${gateway.address().port}`;
   try {
     assert.equal(await (await fetch(`${base}/api/x`)).text(), "upstream");
+    await new Promise((resolve, reject) => {
+      const r = http.request(
+        `${base}/api/y`,
+        { headers: { connection: "x-hop, keep-alive", "x-hop": "1", cookie: "a=b" } },
+        (res) => { res.resume(); res.on("end", resolve); },
+      );
+      r.on("error", reject);
+      r.end();
+    });
+    assert.equal(seenHeaders["x-hop"], undefined);
+    assert.equal(seenHeaders.cookie, "a=b");
+    seen.pop();
     assert.equal((await fetch(`${base}/cdn-cgi/handler/scheduled`)).status, 404);
     assert.deepEqual(seen, ["/api/x"]);
   } finally {
@@ -74,4 +88,20 @@ test("closes the connection when the upstream declines an upgrade", async () => 
     gateway.close();
     upstream.close();
   }
+});
+
+test("drops hop-by-hop headers and the headers Connection names", () => {
+  assert.deepEqual(
+    withoutHopByHop({
+      connection: "keep-alive, x-hop",
+      "keep-alive": "timeout=5",
+      "x-hop": "value",
+      "transfer-encoding": "chunked",
+      upgrade: "websocket",
+      cookie: "a=b",
+      "x-keep": "1",
+    }),
+    { cookie: "a=b", "x-keep": "1" },
+  );
+  assert.equal(withoutHopByHop({ connection: "host, cookie", host: "h", cookie: "c" }).host, "h");
 });

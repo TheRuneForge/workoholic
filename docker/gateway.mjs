@@ -9,6 +9,7 @@ import http from "node:http";
 const listenPort = Number(process.env.PORT || 8787);
 const targetPort = Number(process.env.INNER_PORT || 18787);
 const UPSTREAM_IDLE_MS = 5 * 60 * 1000;
+const UPGRADE_HANDSHAKE_MS = 30 * 1000;
 
 export function isBlockedPath(rawUrl) {
   // Only origin-form targets ("/path") are forwarded. An absolute-form target
@@ -34,13 +35,41 @@ export function isBlockedPath(rawUrl) {
   return !(resolved.length === 3 && resolved[1] === "access" && resolved[2] === "logout");
 }
 
-function upstreamOptions(req, target) {
+const HOP_BY_HOP = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+// Connection-specific headers belong to one hop. Drop the fixed ones and every
+// header that `Connection` names. Upgrade requests keep theirs (see below).
+// A client cannot use `Connection` to strip these end-to-end headers.
+const END_TO_END = new Set(["host", "content-length", "content-type", "cookie", "authorization", "origin"]);
+
+export function withoutHopByHop(headers) {
+  const named = String(headers.connection ?? "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name && !END_TO_END.has(name));
+  const kept = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (!HOP_BY_HOP.has(name) && !named.includes(name)) kept[name] = value;
+  }
+  return kept;
+}
+
+function upstreamOptions(req, target, headers) {
   return {
     host: "127.0.0.1",
     port: target,
     method: req.method,
     path: req.url,
-    headers: req.headers,
+    headers,
   };
 }
 
@@ -50,10 +79,19 @@ export function createGateway(target = targetPort) {
       res.writeHead(404, { "content-type": "text/plain" }).end("Not found");
       return;
     }
+    // The body is streamed, so a chunked request keeps its framing for every
+    // method, not only those Node chunks by default.
+    const headers = withoutHopByHop(req.headers);
+    if (/chunked/i.test(String(req.headers["transfer-encoding"] ?? ""))) {
+      headers["transfer-encoding"] = "chunked";
+    }
     const upstream = http.request(
-      { ...upstreamOptions(req, target), timeout: UPSTREAM_IDLE_MS },
+      { ...upstreamOptions(req, target, headers), timeout: UPSTREAM_IDLE_MS },
       (response) => {
-        res.writeHead(response.statusCode ?? 502, response.headers);
+        const out = withoutHopByHop(response.headers);
+        // A 426 must still say which protocol to upgrade to.
+        if (response.statusCode === 426 && response.headers.upgrade) out.upgrade = response.headers.upgrade;
+        res.writeHead(response.statusCode ?? 502, out);
         response.on("error", () => res.destroy());
         response.on("aborted", () => res.destroy());
         response.pipe(res);
@@ -80,8 +118,14 @@ export function createGateway(target = targetPort) {
   // the client connection is closed, so nothing can be pipelined past the check.
   server.on("upgrade", (req, socket, head) => {
     if (isBlockedPath(req.url ?? "")) return socket.destroy();
-    const upstream = http.request(upstreamOptions(req, target));
+    const upstream = http.request(upstreamOptions(req, target, req.headers));
+    // A handshake that never completes, or a client that already left, must not
+    // keep the upstream request alive.
+    const handshake = setTimeout(() => upstream.destroy(), UPGRADE_HANDSHAKE_MS);
+    upstream.on("close", () => clearTimeout(handshake));
+    socket.on("close", () => upstream.destroy());
     upstream.on("upgrade", (response, upstreamSocket, upstreamHead) => {
+      clearTimeout(handshake);
       const lines = [`HTTP/1.1 101 ${response.statusMessage || "Switching Protocols"}`];
       for (let i = 0; i < response.rawHeaders.length; i += 2) {
         lines.push(`${response.rawHeaders[i]}: ${response.rawHeaders[i + 1]}`);
@@ -90,6 +134,8 @@ export function createGateway(target = targetPort) {
       socket.write(upstreamHead);
       upstreamSocket.write(head);
       socket.pipe(upstreamSocket).pipe(socket);
+      socket.on("close", () => upstreamSocket.destroy());
+      upstreamSocket.on("close", () => socket.destroy());
       socket.on("error", () => upstreamSocket.destroy());
       upstreamSocket.on("error", () => socket.destroy());
     });
