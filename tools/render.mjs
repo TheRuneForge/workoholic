@@ -240,6 +240,10 @@ for (const name of readdirSync(source)) {
 })(source);
 
 let replaced = 0;
+const placeholders = new RegExp(
+  `__(${[...declared].sort((a, b) => b.length - a.length).join("|")})__`,
+  "g",
+);
 (function substitute(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -265,7 +269,8 @@ let replaced = 0;
       ) continue;
       let text = readFileSync(fd, "utf8");
       const before = text;
-      for (const name of declared) text = text.split(`__${name}__`).join(values.get(name));
+      // One pass, so a value that itself contains __OTHER_NAME__ is not substituted again.
+      text = text.replace(placeholders, (_, name) => values.get(name));
       if (entry.name === "wrangler.jsonc") {
         text = text.replace(/\{\s*"pattern":\s*""[^}]*\},?\s*/g, "");
         text = text.replace(/\{[^{}]*"store_id":\s*""[^{}]*\},?\s*/g, "");
