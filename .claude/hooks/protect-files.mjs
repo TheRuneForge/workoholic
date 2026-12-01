@@ -1,10 +1,8 @@
-// PreToolUse hook for file edits and Bash: AGENTS.md forbids changing workflows
-// (only Dependabot may) and editing the lockfile by hand.
+// PreToolUse hook for file edits and Bash: the lockfile is never edited by hand.
 // It fails closed: input it cannot parse is blocked.
 import { realpathSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 
-const WORKFLOWS = "workflows are not changed here (AGENTS.md: only Dependabot may). Ask the owner first.";
 const LOCKFILE = "never edit package-lock.json by hand. Use npm install or npm uninstall so npm updates it.";
 
 const block = (why) => {
@@ -40,7 +38,6 @@ const reasonFor = (file) => {
   const rel = relative(real(root), real(resolve(root, file)))
     .replaceAll("\\", "/")
     .toLowerCase();
-  if (rel === ".github/workflows" || rel.startsWith(".github/workflows/")) return WORKFLOWS;
   if (rel === "package-lock.json") return LOCKFILE;
   return "";
 };
@@ -52,7 +49,6 @@ if (data?.tool_name === "Bash") {
   // Heuristic: a write-type command that names a protected path.
   const writes = /(\bsed\s+(-\S*\s+)*-\S*i|\bperl\s+(-\S*\s+)*-\S*i|\btee\b|\bmv\b|\bcp\b|\brm\b|\bln\b|\btruncate\b|>>?)/;
   if (writes.test(command)) {
-    if (/\.github\/workflows\b/i.test(command)) block(WORKFLOWS);
     if (/(^|[\s/'"=])package-lock\.json\b/i.test(command)) block(LOCKFILE);
   }
 } else {

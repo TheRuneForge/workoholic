@@ -158,9 +158,20 @@ describe("dashboard assets", () => {
     expect(html).not.toContain("challenges.cloudflare.com");
   });
 
-  it("exposes logout through the Access logout route", () => {
-    expect(html).toContain('action="/auth/logout"');
+  it("exposes logout as a button that posts to the logout route, not as a form", () => {
+    expect(html).toContain('id="logout"');
     expect(html).toContain("Logga ut");
+    expect(html).not.toContain("<form");
+    expect(dashboardJs).toContain(
+      'fetch("/auth/logout", { method: "POST", credentials: "same-origin", redirect: "manual" })',
+    );
+    // A failed sign-out is shown and leaves the page; only a redirect leaves it.
+    expect(dashboardJs).toContain('response.type === "opaqueredirect"');
+    expect(dashboardJs).toContain('location.assign("/cdn-cgi/access/logout")');
+    const handler = dashboardJs.slice(dashboardJs.indexOf('getElementById("logout").onclick'));
+    const failure = handler.slice(handler.indexOf(".catch("), handler.indexOf("};"));
+    expect(failure).toContain("alert(");
+    expect(failure).not.toContain("location.assign");
   });
 
   it("styles every view and theme", () => {

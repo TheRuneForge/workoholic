@@ -1071,6 +1071,37 @@ document.querySelectorAll("[data-tab]").forEach(function (a) {
 window.onhashchange = function () {
   tab((location.hash || "#overview").slice(1));
 };
+// The POST route enforces same-origin Origin validation before it signs out. It
+// answers a completed sign-out with a redirect, which fetch keeps opaque
+// ("manual"); any other answer (for example 503 when the sign-out could not be
+// recorded) means the session is still valid, so the error is shown and the
+// page stays. After a completed sign-out the browser itself visits the Access
+// logout route, which ends the Access session; without Access that route is
+// answered by the sign-in page.
+document.getElementById("logout").onclick = function () {
+  var button = this;
+  var failed = "Utloggningen kunde inte slutföras. Försök igen.";
+  button.disabled = true;
+  fetch("/auth/logout", { method: "POST", credentials: "same-origin", redirect: "manual" })
+    .then(function (response) {
+      if (response.type === "opaqueredirect") {
+        location.assign("/cdn-cgi/access/logout");
+        return null;
+      }
+      // Only the server's own short plain-text answer is shown; an HTML page from a
+      // proxy or anything else gets the fixed message.
+      var plain = /^text\/plain/i.test(response.headers.get("content-type") || "");
+      return plain ? response.text() : "";
+    })
+    .then(function (message) {
+      if (message === null) return;
+      throw new Error(message && message.length <= 200 ? message : failed);
+    })
+    .catch(function (e) {
+      button.disabled = false;
+      alert(e instanceof Error && e.message !== "Failed to fetch" ? e.message : failed);
+    });
+};
 document.getElementById("closeRun").onclick = function () {
   document.getElementById("runDialog").close();
 };

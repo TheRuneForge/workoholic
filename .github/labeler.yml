@@ -47,8 +47,7 @@ area/docs:
       - any-glob-to-any-file:
           - 'docs/**'
           - '*.md'
-          - 'zensical.toml'
-          - 'requirements-docs.txt'
+          - 'mkdocs.yml'
 
 ci:
   - changed-files:

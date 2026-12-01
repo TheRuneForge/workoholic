@@ -25,7 +25,7 @@ const fixture = () => {
   copyFileSync(script, join(root, "docs-site.mjs"));
   copyFileSync(cspScript, join(root, "csp-hashes.mjs"));
   writeFileSync(join(root, "README.md"), "# Fixture\n");
-  writeFileSync(join(root, "zensical.toml"), 'repo_url = "https://example.test/repo"\n');
+  writeFileSync(join(root, "mkdocs.yml"), "repo_url: https://example.test/repo\n");
   return root;
 };
 
