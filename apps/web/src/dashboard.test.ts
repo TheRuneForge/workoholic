@@ -162,7 +162,13 @@ describe("dashboard assets", () => {
     expect(html).toContain('id="logout"');
     expect(html).toContain("Logga ut");
     expect(html).not.toContain("<form");
-    expect(dashboardJs).toContain('fetch("/auth/logout", { method: "POST"');
+    expect(dashboardJs).toContain(
+      'fetch("/auth/logout", { method: "POST", credentials: "same-origin", redirect: "manual" })',
+    );
+    // A failed sign-out is shown and leaves the page; only a redirect leaves it.
+    expect(dashboardJs).toContain('response.type === "opaqueredirect"');
+    expect(dashboardJs).toContain('location.assign("/cdn-cgi/access/logout")');
+    expect(dashboardJs).not.toContain('location.assign("/");\n  });');
   });
 
   it("styles every view and theme", () => {
