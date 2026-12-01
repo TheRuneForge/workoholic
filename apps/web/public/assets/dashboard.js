@@ -1080,6 +1080,7 @@ window.onhashchange = function () {
 // answered by the sign-in page.
 document.getElementById("logout").onclick = function () {
   var button = this;
+  var failed = "Utloggningen kunde inte slutföras. Försök igen.";
   button.disabled = true;
   fetch("/auth/logout", { method: "POST", credentials: "same-origin", redirect: "manual" })
     .then(function (response) {
@@ -1087,15 +1088,18 @@ document.getElementById("logout").onclick = function () {
         location.assign("/cdn-cgi/access/logout");
         return null;
       }
-      return response.text();
+      // Only the server's own short plain-text answer is shown; an HTML page from a
+      // proxy or anything else gets the fixed message.
+      var plain = /^text\/plain/i.test(response.headers.get("content-type") || "");
+      return plain ? response.text() : "";
     })
     .then(function (message) {
       if (message === null) return;
-      throw new Error(message || "Utloggningen kunde inte slutföras. Försök igen.");
+      throw new Error(message && message.length <= 200 ? message : failed);
     })
     .catch(function (e) {
       button.disabled = false;
-      alert(e.message || "Utloggningen kunde inte slutföras. Försök igen.");
+      alert(e instanceof Error && e.message !== "Failed to fetch" ? e.message : failed);
     });
 };
 document.getElementById("closeRun").onclick = function () {

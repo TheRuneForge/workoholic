@@ -165,9 +165,11 @@ if (existsSync("docs")) walk("docs");
 // Wiki page names are flat: the nav title with spaces as hyphens. The Swedish
 // copy in docs/sv/ gets a "Svenska-" prefix so its pages never collide with
 // the English ones (both have a Home and a Docker page, for example).
+// A title that already says Svenska needs no prefix.
+const swedishPrefix = (page) =>
+  page.startsWith("sv/") && !/^svenska/i.test(titles.get(page) ?? "") ? "Svenska-" : "";
 const wikiName = (page) =>
-  (page.startsWith("sv/") ? "Svenska-" : "") +
-  (titles.get(page) ?? posix.basename(page, ".md")).replace(/[\s/]+/g, "-");
+  swedishPrefix(page) + (titles.get(page) ?? posix.basename(page, ".md")).replace(/[\s/]+/g, "-");
 const onWiki = (page) => page.endsWith(".md");
 
 const link = (src, dst, target) => {
@@ -213,7 +215,7 @@ if (wiki) {
     .filter((page) => [...pages.values()].includes(page))
     .map((page) => {
       const title = page === "index.md" ? "Start" : titles.get(page);
-      return `- [${page.startsWith("sv/") ? `Svenska: ${title}` : title}](${wikiName(page)})`;
+      return `- [${swedishPrefix(page) ? `Svenska: ${title}` : title}](${wikiName(page)})`;
     });
   writeFileSync(
     posix.join(out, "_Sidebar.md"),

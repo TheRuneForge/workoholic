@@ -168,7 +168,10 @@ describe("dashboard assets", () => {
     // A failed sign-out is shown and leaves the page; only a redirect leaves it.
     expect(dashboardJs).toContain('response.type === "opaqueredirect"');
     expect(dashboardJs).toContain('location.assign("/cdn-cgi/access/logout")');
-    expect(dashboardJs).not.toContain('location.assign("/");\n  });');
+    const handler = dashboardJs.slice(dashboardJs.indexOf('getElementById("logout").onclick'));
+    const failure = handler.slice(handler.indexOf(".catch("), handler.indexOf("};"));
+    expect(failure).toContain("alert(");
+    expect(failure).not.toContain("location.assign");
   });
 
   it("styles every view and theme", () => {
