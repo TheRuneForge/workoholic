@@ -50,12 +50,18 @@ export async function getReadiness(
   };
 }
 
+/**
+ * The route is answered before authentication, so the body is only the status
+ * unless the caller asks for the detail. The checks name missing migrations and
+ * the auth mode, which an anonymous caller has no need to know.
+ */
 export async function readinessResponse(
   db: D1Database,
   env: DashboardAuthEnv & ConfigKeyEnv,
+  detail = false,
 ): Promise<Response> {
   const result = await getReadiness(db, env);
-  return Response.json(result, {
+  return Response.json(detail ? result : { status: result.status }, {
     status: result.status === "ready" ? 200 : 503,
     headers: { "cache-control": "no-store" },
   });
