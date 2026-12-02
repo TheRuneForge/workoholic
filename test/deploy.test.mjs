@@ -171,8 +171,10 @@ test("renders into build/ in a fresh checkout where that directory does not exis
   // The test owns a throwaway copy of the repository, so it never touches the real build/ directory.
   const repo = mkdtempSync(join(tmpdir(), "render-fresh-checkout-"));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
-  const skipped = new Set(["node_modules", ".git", "build", "coverage"]);
-  cpSync(root, repo, { recursive: true, filter: (path) => !skipped.has(basename(path)) });
+  // Local secrets (.dev.vars, .env*) are never copied, even into the 0700 temp directory.
+  const skipped = new Set(["node_modules", ".git", "build", "coverage", ".wrangler"]);
+  const secret = /^(\.dev\.vars|\.env(\..*)?)$/;
+  cpSync(root, repo, { recursive: true, filter: (path) => !skipped.has(basename(path)) && !secret.test(basename(path)) });
   assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: repo }).status, 0);
   assert.equal(existsSync(join(repo, "build")), false, "the copy must start without build/");
   const values = Object.fromEntries(
