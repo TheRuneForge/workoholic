@@ -57,6 +57,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Remove stale Semgrep report
+        run: rm -f semgrep.sarif
       - name: Run Semgrep
         env:
           SEMGREP_SEND_METRICS: "off"
@@ -70,10 +72,11 @@ jobs:
           path: semgrep.sarif
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
       - name: Print Semgrep findings
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && hashFiles('semgrep.sarif') != '' }}
         run: |
-          jq -r '[.runs[].results[]?] | if length == 0 then "No findings reported." else .[] | "\(.ruleId // "unknown") at \([.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", "))" end' semgrep.sarif
+          jq -r '[.runs[].results[]?] | if length == 0 then "No findings reported." else .[] | "\(.ruleId // "unknown") at \([.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", ") | @json)" end' semgrep.sarif
 
   trivy:
     name: Trivy filesystem scan
@@ -85,6 +88,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Remove stale Trivy reports
+        run: rm -f trivy.sarif trivy-license.sarif
       - name: Run Trivy
         env:
           TRIVY_INCLUDE_DEV_DEPS: "true"
@@ -108,6 +113,7 @@ jobs:
           path: trivy.sarif
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
       - name: Run Trivy license scan for production dependencies
         env:
           TRIVY_INCLUDE_DEV_DEPS: "false"
@@ -124,7 +130,7 @@ jobs:
           cache: false
       - name: Remove informational license notices
         run: |
-          jq '(.runs[].results) |= map(select(.level != "note"))' trivy-license.sarif > trivy-license.filtered.sarif
+          jq '(.runs[].results) |= (. // [] | map(select(.level != "note")))' trivy-license.sarif > trivy-license.filtered.sarif
           mv trivy-license.filtered.sarif trivy-license.sarif
       - name: Validate production license SARIF
         run: test -s trivy-license.sarif
@@ -135,11 +141,12 @@ jobs:
           path: trivy-license.sarif
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
 
   publish-sarif:
     name: Publish SARIF results
     # Forks and Dependabot get a read-only token and cannot upload.
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.fork == false && github.actor != 'dependabot[bot]' }}
+    if: ${{ !cancelled() && needs.semgrep.result == 'success' && needs.trivy.result == 'success' && github.event.pull_request.head.repo.fork == false && github.actor != 'dependabot[bot]' }}
     needs: [semgrep, trivy]
     runs-on: ubuntu-latest
     permissions:
