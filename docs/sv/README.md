@@ -105,7 +105,7 @@ Build-token måste ha behörighet för resurserna som konfigurationen hanterar. 
 
 ### Installationsguide
 
-Tills en admin finns skickas varje besök på dashboarden till `/setup`. Guiden nås bara via Cloudflare Access: den första identitet som Access intygar trycker på "Bli admin" och sparas som admin i D1 (tabellen `admin_account`). Admin kan köra guiden igen från `/setup` ("Kör guiden igen"), vilket släpper admin-kontot. Utan Access är guiden stängd, aldrig öppen.
+Tills en admin finns skickas varje besök på dashboarden till `/setup`. Guiden nås bara via Cloudflare Access: den första identitet som Access intygar trycker på "Bli admin" och sparas som admin i D1 (tabellen `admin_account`). Admin styr bara guiden: alla som Access-policyn släpper in kan fortfarande använda dashboarden. Admin kan köra guiden igen från `/setup` ("Kör guiden igen"), vilket släpper admin-kontot. Utan Access är guiden stängd, aldrig öppen.
 
 Under Settings → Build → Branch control ska Enable Preview Builds vara avstängt. Setup-flödet är avsiktligt begränsat till produktionsgrenen eftersom det skapar och migrerar produktionsresurser.
 

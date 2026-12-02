@@ -527,10 +527,13 @@ async function provisionAccess(account, host, adminEmail, knownTeam) {
   try {
     let team = knownTeam;
     if (!team) {
-      const org = await api("GET", `/accounts/${account}/access/organizations`).catch((error) => {
-        if (denied(error)) throw new Error("the token lacks Access: Organizations, Identity Providers, and Groups: Read.");
-        return null;
-      });
+      let org;
+      try {
+        org = await api("GET", `/accounts/${account}/access/organizations`);
+      } catch (error) {
+        if (denied(error)) return { reason: "the token lacks Access: Organizations, Identity Providers, and Groups: Read." };
+        throw error;
+      }
       team = org?.auth_domain ?? "";
     }
     if (!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(team)) {
@@ -538,18 +541,33 @@ async function provisionAccess(account, host, adminEmail, knownTeam) {
     }
     let app;
     for (let page = 1; !app; page++) {
-      const apps = await api("GET", `/accounts/${account}/access/apps?per_page=100&page=${page}`);
-      app = apps.find((item) => item.domain === host && /^[a-f0-9]{64}$/.test(item.aud ?? ""));
+      const apps = (await api("GET", `/accounts/${account}/access/apps?per_page=100&page=${page}`)) ?? [];
+      app = apps.find(
+        (item) =>
+          /^[a-f0-9]{64}$/.test(item.aud ?? "") &&
+          (item.domain === host || (item.self_hosted_domains ?? []).includes(host)),
+      );
       if (apps.length < 100) break;
     }
     if (app) return { team, aud: app.aud };
 
-    let emails = adminEmail ? [adminEmail] : [];
-    if (emails.length === 0) {
-      const members = await api("GET", `/accounts/${account}/members?per_page=50`).catch(() => []);
-      emails = members.map((member) => member.user?.email).filter(Boolean);
+    const validEmail = (email) => typeof email === "string" && email.length <= 320 && /^[^\s@,]+@[^\s@,]+$/.test(email);
+    let emails = [];
+    if (adminEmail) {
+      emails = adminEmail.split(",").map((email) => email.trim()).filter(Boolean);
+      const invalid = emails.find((email) => !validEmail(email));
+      if (invalid) return { reason: `ADMIN_EMAIL holds a value that is not an email address (${invalid.slice(0, 40)}). Use one address or a comma-separated list.` };
+    } else {
+      try {
+        for (let page = 1; ; page++) {
+          const members = (await api("GET", `/accounts/${account}/members?per_page=50&page=${page}`)) ?? [];
+          emails.push(...members.map((member) => member.user?.email).filter(validEmail));
+          if (members.length < 50) break;
+        }
+      } catch (error) {
+        if (!denied(error)) throw error;
+      }
     }
-    emails = emails.filter((email) => /^[^\s@]+@[^\s@]+$/.test(email) && email.length <= 320);
     if (emails.length === 0) {
       return { reason: "no one to let in. Set ADMIN_EMAIL as a build variable, or add Account Settings: Read to the Build token so the account's members are used." };
     }
@@ -568,7 +586,7 @@ async function provisionAccess(account, host, adminEmail, knownTeam) {
     return {
       reason: denied(error)
         ? "the Build token lacks Access: Apps and Policies: Edit."
-        : String(error.message).split("\n")[0] + ".",
+        : String(error.message).split("\n")[0].replace(/\.$/, "") + ".",
     };
   }
 }

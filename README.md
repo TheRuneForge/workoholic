@@ -105,7 +105,7 @@ The Build token must have access to the resources managed by this configuration.
 
 ### Setup wizard
 
-Until an admin exists, every visit to the dashboard is sent to `/setup`. The wizard is only reachable through Cloudflare Access: the first identity Access vouches for presses "Bli admin" and is stored as the admin in D1 (table `admin_account`). The admin can run the wizard again from `/setup` ("Kör guiden igen"), which releases the admin account. Without Access the wizard is closed, never open.
+Until an admin exists, every visit to the dashboard is sent to `/setup`. The wizard is only reachable through Cloudflare Access: the first identity Access vouches for presses "Bli admin" and is stored as the admin in D1 (table `admin_account`). Admin only controls the wizard: everyone the Access policy lets in can still use the dashboard. The admin can run the wizard again from `/setup` ("Kör guiden igen"), which releases the admin account. Without Access the wizard is closed, never open.
 
 Under Settings → Build → Branch control, turn off Enable Preview Builds. Setup is intentionally limited to the production branch because it creates and migrates production resources.
 
