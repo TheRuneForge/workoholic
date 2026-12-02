@@ -43,7 +43,9 @@ if (!token) {
       : "CLOUDFLARE_API_TOKEN is missing. Put it in setup.env (see setup.example.env).",
   );
 }
-let auth = get("AUTH", workersBuild && get("CF_ACCESS_TEAM_DOMAIN") && get("CF_ACCESS_AUD") ? "access" : "password");
+// A Workers Builds deployment protects the app with Cloudflare Access, which the
+// deploy step creates itself. A saved AUTH=password from an earlier setup is kept.
+let auth = get("AUTH", workersBuild ? "access" : "password");
 let host = get("PUBLIC_HOST");
 // A build without PUBLIC_HOST serves the Worker on its workers.dev address.
 if (!host && !workersBuild) fail("PUBLIC_HOST is missing. Set the hostname the app will be served on (a domain in your Cloudflare account).");
@@ -53,7 +55,7 @@ if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) fail("CLOUDFLARE_API_TOKEN looks malfor
 if (host && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(host)) fail("PUBLIC_HOST must be a plain hostname such as app.example.com.");
 if (get("CLOUDFLARE_ACCOUNT_ID") && !/^[0-9a-f]{32}$/.test(get("CLOUDFLARE_ACCOUNT_ID"))) fail("CLOUDFLARE_ACCOUNT_ID must be 32 hex characters.");
 if (!/^[a-z0-9][a-z0-9_-]{0,62}$/i.test(get("D1_DATABASE_NAME", "workoholic"))) fail("D1_DATABASE_NAME may only contain letters, digits, _ and -.");
-if (auth === "access" && (!get("CF_ACCESS_TEAM_DOMAIN") || !get("CF_ACCESS_AUD"))) {
+if (auth === "access" && !workersBuild && (!get("CF_ACCESS_TEAM_DOMAIN") || !get("CF_ACCESS_AUD"))) {
   fail("AUTH=access needs CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD.");
 }
 
@@ -236,7 +238,7 @@ async function main() {
     host = get("PUBLIC_HOST", savedSettings.PUBLIC_HOST || host);
   }
   if (!["password", "access"].includes(auth)) fail("AUTH must be 'password' or 'access'.");
-  if (auth === "access" && (!get("CF_ACCESS_TEAM_DOMAIN", savedSettings.CF_ACCESS_TEAM_DOMAIN || "") || !get("CF_ACCESS_AUD", savedSettings.CF_ACCESS_AUD || ""))) {
+  if (auth === "access" && !workersBuild && (!get("CF_ACCESS_TEAM_DOMAIN", savedSettings.CF_ACCESS_TEAM_DOMAIN || "") || !get("CF_ACCESS_AUD", savedSettings.CF_ACCESS_AUD || ""))) {
     fail("AUTH=access needs CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD.");
   }
   if (host && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(host)) {
@@ -321,7 +323,6 @@ async function main() {
   // 3. Render
   let workersDev = Boolean(host && host.endsWith(".workers.dev"));
   if (!host) {
-    if (auth === "access") fail("Cloudflare Access login needs your own domain: set PUBLIC_HOST as a build variable.");
     // Only a confirmed missing subdomain (code 10007) counts as missing configuration.
     const { subdomain } = await api("GET", `/accounts/${account}/workers/subdomain`).catch((error) => {
       if (!String(error).includes("10007")) throw error;
@@ -331,13 +332,27 @@ async function main() {
     host = `${WORKER}.${subdomain}.workers.dev`;
     workersDev = true;
   }
+  // Cloudflare Access: reuse what is saved, otherwise create the application for
+  // this host. Without it the Worker stays locked and the wizard stays closed.
+  let accessTeam = auth === "access" ? get("CF_ACCESS_TEAM_DOMAIN", savedSettings.CF_ACCESS_TEAM_DOMAIN || "") : "";
+  let accessAud = auth === "access" ? get("CF_ACCESS_AUD", savedSettings.CF_ACCESS_AUD || "") : "";
+  if (auth === "access" && workersBuild && (!accessTeam || !accessAud)) {
+    const access = await provisionAccess(account, host, get("ADMIN_EMAIL"), accessTeam);
+    if (access.aud) {
+      accessTeam = access.team;
+      accessAud = access.aud;
+      say(`✔ Cloudflare Access application for ${host} is ready`);
+    } else {
+      say(`→ Cloudflare Access is not set up yet: ${access.reason} The app stays locked and the setup wizard stays closed until a later build succeeds.`);
+    }
+  }
   // The renderer only needs the settings, not the token or anything else.
   const renderEnv = {
     PATH: process.env.PATH,
     PUBLIC_HOST: host,
     AUTH: auth,
-    CF_ACCESS_TEAM_DOMAIN: auth === "access" ? get("CF_ACCESS_TEAM_DOMAIN", savedSettings.CF_ACCESS_TEAM_DOMAIN || "") : "",
-    CF_ACCESS_AUD: auth === "access" ? get("CF_ACCESS_AUD", savedSettings.CF_ACCESS_AUD || "") : "",
+    CF_ACCESS_TEAM_DOMAIN: accessTeam,
+    CF_ACCESS_AUD: accessAud,
     D1_DATABASE_NAME: dbName,
     D1_DATABASE_ID: database.uuid,
     SECRETS_STORE_ID: store.id,
@@ -500,6 +515,80 @@ The selected Build token must have the permissions needed for the resources this
       ? "Keep the setup token until Workers Builds is configured (run this again once it is), then delete it in the dashboard."
       : "Done. You can now delete the setup token in the dashboard.",
   );
+}
+
+// Finds or creates the Access application that protects `host`. Returns
+// { team, aud } or { reason } when the token cannot do it. Needs the Build token
+// permissions Access: Apps and Policies: Edit and Access: Organizations,
+// Identity Providers, and Groups: Read. The policy lets in the account's members
+// (Account Settings: Read) or ADMIN_EMAIL; an existing application is left alone.
+async function provisionAccess(account, host, adminEmail, knownTeam) {
+  const denied = (error) => /HTTP 40[13]/.test(String(error));
+  try {
+    let team = knownTeam;
+    if (!team) {
+      let org;
+      try {
+        org = await api("GET", `/accounts/${account}/access/organizations`);
+      } catch (error) {
+        if (denied(error)) return { reason: "the token lacks Access: Organizations, Identity Providers, and Groups: Read." };
+        throw error;
+      }
+      team = org?.auth_domain ?? "";
+    }
+    if (!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(team)) {
+      return { reason: "the account has no Zero Trust team domain. Open Zero Trust once and choose a team name." };
+    }
+    let app;
+    for (let page = 1; !app; page++) {
+      const apps = (await api("GET", `/accounts/${account}/access/apps?per_page=100&page=${page}`)) ?? [];
+      app = apps.find(
+        (item) =>
+          /^[a-f0-9]{64}$/.test(item.aud ?? "") &&
+          (item.domain === host || (item.self_hosted_domains ?? []).includes(host)),
+      );
+      if (apps.length < 100) break;
+    }
+    if (app) return { team, aud: app.aud };
+
+    const validEmail = (email) => typeof email === "string" && email.length <= 320 && /^[^\s@,]+@[^\s@,]+$/.test(email);
+    let emails = [];
+    if (adminEmail) {
+      emails = adminEmail.split(",").map((email) => email.trim()).filter(Boolean);
+      const invalid = emails.find((email) => !validEmail(email));
+      if (invalid) return { reason: `ADMIN_EMAIL holds a value that is not an email address (${invalid.slice(0, 40)}). Use one address or a comma-separated list.` };
+    } else {
+      try {
+        for (let page = 1; ; page++) {
+          const members = (await api("GET", `/accounts/${account}/members?per_page=50&page=${page}`)) ?? [];
+          emails.push(...members.map((member) => member.user?.email).filter(validEmail));
+          if (members.length < 50) break;
+        }
+      } catch (error) {
+        if (!denied(error)) throw error;
+      }
+    }
+    if (emails.length === 0) {
+      return { reason: "no one to let in. Set ADMIN_EMAIL as a build variable, or add Account Settings: Read to the Build token so the account's members are used." };
+    }
+    const created = await api("POST", `/accounts/${account}/access/apps`, {
+      name: "Workoholic",
+      domain: host,
+      type: "self_hosted",
+      session_duration: "24h",
+      policies: [
+        { name: "Workoholic admins", decision: "allow", include: emails.map((email) => ({ email: { email } })) },
+      ],
+    });
+    if (!/^[a-f0-9]{64}$/.test(created?.aud ?? "")) return { reason: "Cloudflare returned an unexpected application." };
+    return { team, aud: created.aud };
+  } catch (error) {
+    return {
+      reason: denied(error)
+        ? "the Build token lacks Access: Apps and Policies: Edit."
+        : String(error.message).split("\n")[0].replace(/\.$/, "") + ".",
+    };
+  }
 }
 
 // Workers Builds has two distinct phases. Installation only installs the
