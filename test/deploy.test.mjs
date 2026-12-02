@@ -3,9 +3,9 @@
 // prepares the same placeholders through setup.mjs before Wrangler deploys.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 
 const root = join(import.meta.dirname, "..");
@@ -163,4 +163,26 @@ test("Workers Builds performs resource setup and migrations in the deploy phase"
   assert.match(renderer, /readKvValues/);
   assert.match(renderer, /settings/);
   for (const name of declared) assert.ok(configSources.includes(`__${name}__`), name + " placeholder is missing from Worker configuration sources");
+});
+
+test("renders into build/ in a fresh checkout where that directory does not exist yet", (t) => {
+  // Workers Builds renders into build/ in a clean clone. A bare `git check-ignore build` does not match
+  // the "build/" pattern while the directory is missing, which made the render refuse to start.
+  // The test owns a throwaway copy of the repository, so it never touches the real build/ directory.
+  const repo = mkdtempSync(join(tmpdir(), "render-fresh-checkout-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const skipped = new Set(["node_modules", ".git", "build", "coverage"]);
+  cpSync(root, repo, { recursive: true, filter: (path) => !skipped.has(basename(path)) });
+  assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: repo }).status, 0);
+  assert.equal(existsSync(join(repo, "build")), false, "the copy must start without build/");
+  const values = Object.fromEntries(
+    [...readFileSync(join(root, "cloudflare.example.env"), "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm)].map((m) => [m[1], m[2]]),
+  );
+  const run = spawnSync("node", [join(repo, "tools/render.mjs"), "-", "build"], {
+    cwd: repo,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, ...values, CF_ACCESS_AUD: "a".repeat(64) },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(existsSync(join(repo, "build", "wrangler.jsonc")), true);
 });
