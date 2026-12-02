@@ -15,6 +15,7 @@ import { ACCESS_LOGOUT_PATH } from "./access-auth";
 import { passwordAuthRoute } from "./password-auth";
 import { renderAuthStyles, renderErrorPage } from "./auth-ui";
 import { readinessResponse } from "./readiness";
+import { setupApiRoute, setupPending, SETUP_PATH } from "./setup-wizard";
 import { requireSameOriginMutation, requestBodyRejection } from "./request-security";
 import {
   confirmApplicationNotSubmitted,
@@ -110,6 +111,19 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/auth/logout") {
       return redirectTo(ACCESS_LOGOUT_PATH);
+    }
+
+    const setupResponse = await setupApiRoute(request, url, env);
+    if (setupResponse) return setupResponse;
+
+    // Until an admin exists, every visit to the dashboard starts the wizard.
+    if (
+      request.method === "GET" &&
+      url.pathname === "/" &&
+      (request.headers.get("accept")?.includes("text/html") ?? false) &&
+      (await setupPending(env.DB, env))
+    ) {
+      return redirectTo(SETUP_PATH);
     }
 
     if (isDashboardAsset(request, url)) {
