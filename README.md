@@ -107,7 +107,7 @@ The Build token must have access to the resources managed by this configuration.
 
 Until an admin exists, every visit to the dashboard is sent to `/setup`. The wizard is only reachable through Cloudflare Access: the first identity Access vouches for presses "Bli admin" and is stored as the admin in D1 (table `admin_account`). Admin only controls the wizard: everyone the Access policy lets in can still use the dashboard. The admin can run the wizard again from `/setup` ("Kör guiden igen"), which releases the admin account. Without Access the wizard is closed, never open.
 
-Under Settings → Build → Branch control, turn off Enable Preview Builds. Setup is intentionally limited to the production branch because it creates and migrates production resources.
+Under Settings → Build → Branch control, Enable Preview Builds may be on. Leave the Preview command at its default, `npx wrangler preview`: it creates or updates a Preview of the branch from the `previews` block in `wrangler.jsonc`, and Previews do not inherit the production bindings (database, bucket, Secrets Store). Never use the production Deploy command for previews, because `tools/setup.mjs --workers-build` creates and migrates production resources and belongs to the production branch only.
 
 ## Develop
 

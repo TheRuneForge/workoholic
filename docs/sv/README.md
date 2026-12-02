@@ -107,7 +107,7 @@ Build-token måste ha behörighet för resurserna som konfigurationen hanterar. 
 
 Tills en admin finns skickas varje besök på dashboarden till `/setup`. Guiden nås bara via Cloudflare Access: den första identitet som Access intygar trycker på "Bli admin" och sparas som admin i D1 (tabellen `admin_account`). Admin styr bara guiden: alla som Access-policyn släpper in kan fortfarande använda dashboarden. Admin kan köra guiden igen från `/setup` ("Kör guiden igen"), vilket släpper admin-kontot. Utan Access är guiden stängd, aldrig öppen.
 
-Under Settings → Build → Branch control ska Enable Preview Builds vara avstängt. Setup-flödet är avsiktligt begränsat till produktionsgrenen eftersom det skapar och migrerar produktionsresurser.
+Under Settings → Build → Branch control får Enable Preview Builds vara påslaget. Låt Preview command stå kvar på standardvärdet `npx wrangler preview`: det skapar eller uppdaterar en Preview av grenen från `previews`-blocket i `wrangler.jsonc`, och Previews ärver inte produktionens bindningar (databas, bucket, Secrets Store). Använd aldrig produktionens Deploy command för previews, eftersom `tools/setup.mjs --workers-build` skapar och migrerar produktionsresurser och bara hör hemma på produktionsgrenen.
 
 ## Utveckla
 
