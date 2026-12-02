@@ -76,7 +76,7 @@ jobs:
       - name: Print Semgrep findings
         if: ${{ !cancelled() && hashFiles('semgrep.sarif') != '' }}
         run: |
-          jq -r '[.runs[].results[]?] | if length == 0 then "No findings reported." else .[] | "\(.ruleId // "unknown") at \([.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", ") | @json)" end' semgrep.sarif
+          jq -r '[.runs[].results[]?] | if length == 0 then "No findings reported." else .[] | "\(.ruleId // "unknown") at \([.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri | gsub("#\\["; "# [")):\(.region.startLine // 1)"] | join(", ") | @json)" end' semgrep.sarif
 
   trivy:
     name: Trivy filesystem scan
