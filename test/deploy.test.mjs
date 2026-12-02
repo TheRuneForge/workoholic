@@ -164,3 +164,21 @@ test("Workers Builds performs resource setup and migrations in the deploy phase"
   assert.match(renderer, /settings/);
   for (const name of declared) assert.ok(configSources.includes(`__${name}__`), name + " placeholder is missing from Worker configuration sources");
 });
+
+test("renders into build/ in a fresh checkout where that directory does not exist yet", (t) => {
+  // Workers Builds renders into build/ in a clean clone. A bare `git check-ignore build` does not match
+  // the "build/" pattern while the directory is missing, which made the render refuse to start.
+  const out = join(root, "build");
+  assert.equal(existsSync(out), false, "build/ must not exist before this test");
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const values = Object.fromEntries(
+    [...readFileSync(join(root, "cloudflare.example.env"), "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm)].map((m) => [m[1], m[2]]),
+  );
+  const run = spawnSync("node", [join(root, "tools/render.mjs"), "-", "build"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, ...values, CF_ACCESS_AUD: "a".repeat(64) },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(existsSync(join(out, "wrangler.jsonc")), true);
+});
