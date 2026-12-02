@@ -65,3 +65,11 @@ test("Docker Worker template enables the same production observability safeguard
   const config = await readDockerWranglerConfig();
   assertProductionObservability(config);
 });
+
+test("Workoholic preview URLs are on, workers.dev is off, and previews carry no Access variables", async () => {
+  const config = await readWranglerConfig();
+  assert.equal(config.preview_urls, true);
+  assert.equal(config.workers_dev, false);
+  // Without CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD a preview stays locked (503), so it fails closed.
+  assert.deepEqual(config.previews?.vars ?? {}, {});
+});
