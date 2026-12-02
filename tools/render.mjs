@@ -92,7 +92,9 @@ if (isWithin(source, out)) {
   if (!["dist", ".wrangler", "site-docs", "build"].includes(outputRoot))
     throw new Error("An output directory inside the repository must be a dedicated generated directory.");
   try {
-    execFileSync("git", ["check-ignore", "--quiet", "--no-index", "--", outputRelative], {
+    // The trailing slash marks the path as a directory. Without it a "build/" pattern in .gitignore
+    // does not match while the directory does not exist yet, as in a fresh Workers Builds checkout.
+    execFileSync("git", ["check-ignore", "--quiet", "--no-index", "--", `${outputRelative.split(sep).join("/")}/`], {
       cwd: source,
       stdio: "ignore",
     });
