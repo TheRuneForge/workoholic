@@ -58,6 +58,18 @@ if (!/^[a-z0-9][a-z0-9_-]{0,62}$/i.test(get("D1_DATABASE_NAME", "workoholic"))) 
 if (auth === "access" && !workersBuild && (!get("CF_ACCESS_TEAM_DOMAIN") || !get("CF_ACCESS_AUD"))) {
   fail("AUTH=access needs CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD.");
 }
+// One Access audience tag, or up to ten separated by commas (no spaces): the
+// custom domain, the workers.dev address and the Previews can each be covered by
+// a different Access application, and each signs its tokens with its own tag.
+const ACCESS_TEAM_PATTERN = /^[a-z0-9-]+\.cloudflareaccess\.com$/;
+const ACCESS_AUD_PATTERN = /^[a-f0-9]{64}(,[a-f0-9]{64}){0,9}$/;
+function checkAccessValues(team, aud) {
+  if (team && !ACCESS_TEAM_PATTERN.test(team)) fail("CF_ACCESS_TEAM_DOMAIN must look like yourteam.cloudflareaccess.com.");
+  if (aud && !ACCESS_AUD_PATTERN.test(aud)) {
+    fail("CF_ACCESS_AUD must be one Access audience tag (64 hex characters), or up to ten separated by commas without spaces.");
+  }
+}
+if (auth === "access") checkAccessValues(get("CF_ACCESS_TEAM_DOMAIN"), get("CF_ACCESS_AUD"));
 
 function fail(message) {
   console.error(`✘ ${message}`);
@@ -346,6 +358,8 @@ async function main() {
       say(`→ Cloudflare Access is not set up yet: ${access.reason} The app stays locked and the setup wizard stays closed until a later build succeeds.`);
     }
   }
+  // Saved settings are checked too, so a bad value in KV never reaches the config.
+  checkAccessValues(accessTeam, accessAud);
   // The renderer only needs the settings, not the token or anything else.
   const renderEnv = {
     PATH: process.env.PATH,

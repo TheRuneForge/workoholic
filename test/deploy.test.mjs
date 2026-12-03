@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
+import { parseJsonc } from "./helpers/jsonc.mjs";
 
 const root = join(import.meta.dirname, "..");
 const declared = [
@@ -187,4 +188,31 @@ test("renders into build/ in a fresh checkout where that directory does not exis
   });
   assert.equal(run.status, 0, run.stderr);
   assert.equal(existsSync(join(repo, "build", "wrangler.jsonc")), true);
+});
+
+// The documented wrangler.jsonc still renders into a config Wrangler can read, and the renderer's
+// pattern-based removal of an empty route or Secrets Store entry still works between the comments.
+test("the documented config renders with or without a custom domain and Secrets Store", (t) => {
+  const render = (...extra) => {
+    const out = mkdtempSync(join(tmpdir(), "render-test-"));
+    t.after(() => rmSync(out, { recursive: true, force: true }));
+    const run = spawnSync(process.execPath, [join(root, "tools/render.mjs"), valuesFile(t, ...extra), join(out, "app")], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, run.stderr);
+    return parseJsonc(readFileSync(join(out, "app", "wrangler.jsonc"), "utf8"));
+  };
+
+  const full = render();
+  assert.deepEqual(full.routes, [{ pattern: "app.example.com", custom_domain: true }]);
+  assert.equal(full.secrets_store_secrets.length, 1);
+  assert.equal(full.cache.enabled, false);
+  assert.deepEqual(Object.keys(full.previews).sort(), ["cache", "observability"]);
+
+  const bare = render("PUBLIC_HOST=", "SECRETS_STORE_ID=");
+  assert.deepEqual(bare.routes, []);
+  assert.deepEqual(bare.secrets_store_secrets, []);
+  assert.deepEqual(bare.previews, full.previews);
+  assert.deepEqual(bare.vars.CF_ACCESS_AUD, "");
 });

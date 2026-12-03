@@ -1,14 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { parseJsonc } from "./helpers/jsonc.mjs";
 
 async function readWranglerConfig() {
-  return JSON.parse(await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  return parseJsonc(await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
 }
 
 async function readDockerWranglerConfig() {
   const template = await readFile(new URL("../docker/wrangler.template.jsonc", import.meta.url), "utf8");
-  return JSON.parse(template.replace("__BROWSER_REMOTE__", "false"));
+  return parseJsonc(template.replace("__BROWSER_REMOTE__", "false"));
+}
+
+// The comment lines directly above each top-level key ("  "key":") of a config file.
+async function topLevelComments(file) {
+  const lines = (await readFile(new URL(file, import.meta.url), "utf8")).split("\n");
+  const found = [];
+  for (const [index, line] of lines.entries()) {
+    const key = line.match(/^  "([^"]+)":/)?.[1];
+    if (!key || ["$schema", "name", "main"].includes(key)) continue;
+    let comment = "";
+    for (let i = index - 1; i >= 0 && /^\s*\/\//.test(lines[i]); i -= 1) comment = `${lines[i]}\n${comment}`;
+    found.push([key, comment]);
+  }
+  return found;
 }
 
 function assertProductionObservability(config) {
@@ -64,6 +79,58 @@ test("Workoholic encrypts runtime configuration with a dedicated rotating key", 
 test("Docker Worker template enables the same production observability safeguards", async () => {
   const config = await readDockerWranglerConfig();
   assertProductionObservability(config);
+});
+
+test("every top-level setting in wrangler.jsonc is explained with a link to Cloudflare's documentation", async () => {
+  const comments = await topLevelComments("../wrangler.jsonc");
+  assert.ok(comments.length >= 15);
+  for (const [key, comment] of comments) {
+    assert.match(comment, /https:\/\/developers\.cloudflare\.com\/\S+/, `${key} has no documented comment`);
+  }
+});
+
+test("every top-level setting in the Docker template is explained, with a link or an anchor on the reference page", async () => {
+  const template = await readFile(new URL("../docker/wrangler.template.jsonc", import.meta.url), "utf8");
+  assert.match(template, /https:\/\/developers\.cloudflare\.com\/workers\/wrangler\/configuration\/#inheritable-keys/);
+  const comments = await topLevelComments("../docker/wrangler.template.jsonc");
+  assert.ok(comments.length >= 9);
+  for (const [key, comment] of comments) {
+    assert.match(comment, /https:\/\/developers\.cloudflare\.com\/\S+|Anchor: #[a-z0-9_-]+/, `${key} has no documented comment`);
+  }
+});
+
+test("comments in wrangler.jsonc stay outside the objects the renderer removes by pattern", async () => {
+  // tools/render.mjs and tools/setup.mjs drop an empty route or Secrets Store entry with a regular
+  // expression over the text, and fill in every __NAME__ it knows. A comment inside such an object,
+  // a brace in a comment, or a placeholder name in a comment would change what they remove or fill.
+  // docker/entrypoint.sh fills in the Docker template with sed in the same way.
+  for (const file of ["../wrangler.jsonc", "../docker/wrangler.template.jsonc"]) {
+    const text = await readFile(new URL(file, import.meta.url), "utf8");
+    for (const line of text.split("\n").filter((entry) => /^\s*\/\//.test(entry))) {
+      assert.doesNotMatch(line, /[{}]|__[A-Z][A-Z0-9_]*__|"WORKOHOLIC_CONFIG_KEY"/, `${file}: ${line}`);
+    }
+  }
+});
+
+test("Previews keep Workers Caching off and log separately, and production caching is off", async () => {
+  const config = await readWranglerConfig();
+  assert.equal(config.cache?.enabled, false);
+  assert.equal(config.previews?.cache?.enabled, false);
+  const preview = config.previews?.observability;
+  assert.equal(preview?.enabled, true);
+  assert.equal(preview?.logs?.enabled, true);
+  assert.equal(preview?.logs?.invocation_logs, true);
+  assert.equal(preview?.logs?.head_sampling_rate, 1);
+  assert.equal(preview?.logs?.persist, true);
+  assert.equal(preview?.traces?.enabled, true);
+  assert.equal(preview?.traces?.head_sampling_rate, 1);
+  assert.equal(preview?.traces?.persist, true);
+  assert.equal(preview?.issues?.enabled, true);
+  assert.equal(preview?.redact_query_string, true);
+  // A Preview never gets production data: no database, bucket or Secrets Store binding.
+  for (const binding of ["d1_databases", "r2_buckets", "secrets_store_secrets"]) {
+    assert.equal(config.previews?.[binding], undefined, binding);
+  }
 });
 
 test("both workers.dev addresses stay on, so a production deploy never turns them off, and previews carry no Access variables", async () => {

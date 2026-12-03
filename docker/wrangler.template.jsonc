@@ -1,10 +1,28 @@
+// Wrangler configuration for the self-hosted Docker image (wrangler dev --local inside the container).
+//
+// docker/entrypoint.sh renders this file into wrangler.container.jsonc when the container starts and
+// fills in whether the browser runs in the container or on Cloudflare (BROWSER_MODE). Nothing here is
+// deployed to Cloudflare, so there are no workers.dev addresses, routes, Previews, Secrets Store or
+// e-mail bindings. Instead the entrypoint passes the settings and secrets (configuration key, sign-in,
+// SMTP) to wrangler dev as an env file, docker/scheduler.mjs fires the cron schedule, docker/smtp.mjs
+// sends mail, and docker/gateway.mjs is the container's only public listener.
+// Each setting below means the same as in the root wrangler.jsonc, which explains it in full.
+//
+// Reference for every key below:
+//   https://developers.cloudflare.com/workers/wrangler/configuration/#inheritable-keys
+// Replace the part after # with the anchor named next to each setting, for example
+// #observability or #r2-buckets, to go straight to that section.
 {
   "name": "workoholic",
   "main": "docker/container-entry.ts",
+  // Anchor: #inheritable-keys. https://developers.cloudflare.com/workers/configuration/compatibility-dates/
   "compatibility_date": "2026-03-01",
+  // https://developers.cloudflare.com/workers/runtime-apis/nodejs/#get-started
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  // Same logging as production, so the container's output can be compared with a deployed Worker.
+  // Anchor: #observability (and #issues for the Issues setting).
   "observability": {
     "enabled": true,
     "logs": {
@@ -23,11 +41,13 @@
     },
     "redact_query_string": true
   },
+  // https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
   "assets": {
     "directory": "apps/web/public",
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  // Local database, kept under /data by the entrypoint. Anchor: #d1-databases.
   "d1_databases": [
     {
       "binding": "DB",
@@ -36,12 +56,14 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Local bucket for evidence, kept under /data. Anchor: #r2-buckets.
   "r2_buckets": [
     {
       "binding": "EVIDENCE",
       "bucket_name": "workoholic-evidence"
     }
   ],
+  // Anchor: #workflows.
   "workflows": [
     {
       "name": "workoholic-job-automation",
@@ -49,15 +71,21 @@
       "class_name": "JobAutomationWorkflow"
     }
   ],
+  // Same schedule as production (UTC). wrangler dev does not fire it itself; docker/scheduler.mjs
+  // calls the scheduled handler at 09:00 UTC daily and the Worker checks its own window. Anchor: #triggers.
   "triggers": {
     "crons": [
       "0 9 10-13 * *"
     ]
   },
+  // Browser Rendering (Browser Run). remote is true with BROWSER_MODE=cloudflare (the browser runs on
+  // Cloudflare) and false with BROWSER_MODE=bundled (the browser in the image). Anchor: #browser-run.
   "browser": {
     "binding": "BROWSER",
     "remote": __BROWSER_REMOTE__
   },
+  // Default only: the entrypoint's env file sets PUBLIC_BASE_URL from PUBLIC_URL, plus the sign-in
+  // settings. https://developers.cloudflare.com/workers/configuration/environment-variables/#add-environment-variables-via-wrangler
   "vars": {
     "PUBLIC_BASE_URL": "http://localhost:8787"
   }
