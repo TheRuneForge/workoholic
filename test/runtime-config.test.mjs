@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { documentationLinks } from "./helpers/doc-links.mjs";
 import { parseJsonc } from "./helpers/jsonc.mjs";
 
 async function readWranglerConfig() {
@@ -85,17 +86,19 @@ test("every top-level setting in wrangler.jsonc is explained with a link to Clou
   const comments = await topLevelComments("../wrangler.jsonc");
   assert.ok(comments.length >= 15);
   for (const [key, comment] of comments) {
-    assert.match(comment, /https:\/\/developers\.cloudflare\.com\/\S+/, `${key} has no documented comment`);
+    assert.ok(documentationLinks(comment).length > 0, `${key} has no documented comment`);
   }
 });
 
 test("every top-level setting in the Docker template is explained, with a link or an anchor on the reference page", async () => {
   const template = await readFile(new URL("../docker/wrangler.template.jsonc", import.meta.url), "utf8");
-  assert.match(template, /https:\/\/developers\.cloudflare\.com\/workers\/wrangler\/configuration\/#inheritable-keys/);
+  assert.ok(
+    documentationLinks(template).some((url) => url.pathname === "/workers/wrangler/configuration/" && url.hash === "#inheritable-keys"),
+  );
   const comments = await topLevelComments("../docker/wrangler.template.jsonc");
   assert.ok(comments.length >= 9);
   for (const [key, comment] of comments) {
-    assert.match(comment, /https:\/\/developers\.cloudflare\.com\/\S+|Anchor: #[a-z0-9_-]+/, `${key} has no documented comment`);
+    assert.ok(documentationLinks(comment).length > 0 || /Anchor: #[a-z0-9_-]+/.test(comment), `${key} has no documented comment`);
   }
 });
 
@@ -151,5 +154,19 @@ test("the lockfile resolves ws to a release without the pong memory exhaustion (
   for (const version of versions) {
     const [major, minor] = version.split(".").map(Number);
     assert.ok(major > 8 || (major === 8 && minor >= 23), `ws ${version} is vulnerable`);
+  }
+});
+
+test("only a link whose host is exactly developers.cloudflare.com counts as documentation", () => {
+  assert.equal(documentationLinks("// https://developers.cloudflare.com/workers/").length, 1);
+  for (const text of [
+    "// https://developers.cloudflare.com.example.net/workers/",
+    "// https://example.net/?https://developers.cloudflare.com/workers/",
+    "// https://user@example.net/developers.cloudflare.com/workers/",
+    "// http://developers.cloudflare.com/workers/",
+    "// https://developers.cloudflare.com/",
+    "// see developers.cloudflare.com/workers/",
+  ]) {
+    assert.deepEqual(documentationLinks(text), [], text);
   }
 });
