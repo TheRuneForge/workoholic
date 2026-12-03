@@ -397,9 +397,7 @@ async function main() {
     cpSync(renderDir, root, { recursive: true, filter: (path) => !lstatSync(path).isSymbolicLink() });
     if (workersDev) {
       const file = join(root, "wrangler.jsonc");
-      const text = readFileSync(file, "utf8")
-        .replace(/\{\s*"pattern":\s*"[^"]*",\s*"custom_domain":\s*true\s*\},?\s*/, "")
-        .replace('"workers_dev": false', '"workers_dev": true');
+      const text = readFileSync(file, "utf8").replace(/\{\s*"pattern":\s*"[^"]*",\s*"custom_domain":\s*true\s*\},?\s*/, "");
       writeFileSync(file, text);
     }
     cwd = [];

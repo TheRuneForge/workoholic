@@ -66,10 +66,23 @@ test("Docker Worker template enables the same production observability safeguard
   assertProductionObservability(config);
 });
 
-test("Workoholic preview URLs are on, workers.dev is off, and previews carry no Access variables", async () => {
+test("both workers.dev addresses stay on, so a production deploy never turns them off, and previews carry no Access variables", async () => {
   const config = await readWranglerConfig();
   assert.equal(config.preview_urls, true);
-  assert.equal(config.workers_dev, false);
+  assert.equal(config.workers_dev, true);
   // Without CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD a preview stays locked (503), so it fails closed.
   assert.deepEqual(config.previews?.vars ?? {}, {});
+});
+
+test("the lockfile resolves ws to a release without the pong memory exhaustion (GHSA-37g9-w4hg-h9qr)", async () => {
+  const lock = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
+  const versions = Object.entries(lock.packages)
+    .filter(([path]) => path === "node_modules/ws" || path.endsWith("/node_modules/ws"))
+    .map(([, entry]) => entry.version);
+
+  assert.ok(versions.length > 0);
+  for (const version of versions) {
+    const [major, minor] = version.split(".").map(Number);
+    assert.ok(major > 8 || (major === 8 && minor >= 23), `ws ${version} is vulnerable`);
+  }
 });
