@@ -103,6 +103,50 @@ describe("dashboard auth mode", () => {
   });
 });
 
+describe("Cloudflare Access audience list", () => {
+  const WORKER_AUD = "c".repeat(64);
+  const LIST = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: `${AUD}, ${WORKER_AUD}` };
+
+  it("accepts a token from any application listed in CF_ACCESS_AUD", async () => {
+    stubCerts();
+    expect(dashboardAuthMode(LIST)).toBe("access");
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: [AUD] })), LIST)).not.toBeNull();
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: [WORKER_AUD] })), LIST)).not.toBeNull();
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: WORKER_AUD })), LIST)).not.toBeNull();
+  });
+
+  it("refuses a token whose audience is not in the list", async () => {
+    stubCerts();
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: ["b".repeat(64)] })), LIST)).toBeNull();
+  });
+
+  it("does not match a tag that only appears as part of the configured text", async () => {
+    stubCerts();
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: [LIST.CF_ACCESS_AUD] })), LIST)).toBeNull();
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: [`${AUD},${WORKER_AUD}`] })), LIST)).toBeNull();
+    for (const aud of [[123], [null], null, [], {}, [` ${AUD}`], [AUD.slice(1)]]) {
+      expect(await authenticatedAccessIdentity(request(await signJwt({ aud })), LIST)).toBeNull();
+    }
+  });
+
+  it("ignores empty entries between commas, as the list is split on commas and trimmed", async () => {
+    stubCerts();
+    const env = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: `${AUD},,${WORKER_AUD}` };
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: [WORKER_AUD] })), env)).not.toBeNull();
+  });
+
+  it.each([
+    ["a malformed tag in the list", `${AUD},not-a-tag`],
+    ["more than ten tags", Array.from({ length: 11 }, (_, i) => i.toString(16).repeat(64)).join(",")],
+    ["only commas", " , ,"],
+  ])("locks the app for %s", async (_label, value) => {
+    stubCerts();
+    const env = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: value };
+    expect(dashboardAuthMode(env)).toBe("misconfigured");
+    expect(await authenticatedAccessIdentity(request(await signJwt({ aud: [AUD] })), env)).toBeNull();
+  });
+});
+
 describe("Cloudflare Access assertion", () => {
   it("accepts a valid signed assertion and normalizes the email", async () => {
     stubCerts();

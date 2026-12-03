@@ -9,6 +9,11 @@ const FETCH_TIMEOUT_MS = 8_000;
 const FORCED_REFRESH_COOLDOWN_MS = 30_000;
 const TEAM_DOMAIN_PATTERN = /^[a-z0-9-]+\.cloudflareaccess\.com$/;
 const AUD_PATTERN = /^[a-f0-9]{64}$/;
+// CF_ACCESS_AUD is one audience tag or several separated by commas. The custom
+// domain, the workers.dev address and the Previews can each sit behind a
+// different Access application (host name, Worker or account policy), and each
+// application signs its tokens with its own tag.
+const MAX_AUDIENCES = 10;
 
 export const ACCESS_LOGOUT_PATH = "/cdn-cgi/access/logout";
 
@@ -35,10 +40,19 @@ interface CertCache {
 let certCache: CertCache | null = null;
 let lastForcedRefresh: { url: string; at: number } | null = null;
 
+// Every listed tag must be well formed, or none is accepted: a typo locks the
+// app instead of silently trusting fewer applications than intended.
+function configuredAudiences(env: AccessAuthEnv): string[] {
+  const tags = (env.CF_ACCESS_AUD ?? "")
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  return tags.length <= MAX_AUDIENCES && tags.every((tag) => AUD_PATTERN.test(tag)) ? tags : [];
+}
+
 export function accessAuthConfigurationState(env: AccessAuthEnv): "ready" | "misconfigured" {
   const team = env.CF_ACCESS_TEAM_DOMAIN?.trim() ?? "";
-  const aud = env.CF_ACCESS_AUD?.trim() ?? "";
-  return TEAM_DOMAIN_PATTERN.test(team) && AUD_PATTERN.test(aud) ? "ready" : "misconfigured";
+  return TEAM_DOMAIN_PATTERN.test(team) && configuredAudiences(env).length > 0 ? "ready" : "misconfigured";
 }
 
 export async function authenticatedAccessIdentity(
@@ -48,7 +62,7 @@ export async function authenticatedAccessIdentity(
 ): Promise<AccessIdentity | null> {
   if (accessAuthConfigurationState(env) !== "ready") return null;
   const team = env.CF_ACCESS_TEAM_DOMAIN!.trim();
-  const aud = env.CF_ACCESS_AUD!.trim();
+  const ours = configuredAudiences(env);
 
   const token = request.headers.get(ASSERTION_HEADER);
   if (!token || token.length > 8_192) return null;
@@ -93,7 +107,7 @@ export async function authenticatedAccessIdentity(
     payload.iss !== `https://${team}` ||
     !Array.isArray(audiences) ||
     audiences.length > 10 ||
-    !audiences.includes(aud) ||
+    !audiences.some((tag) => typeof tag === "string" && ours.includes(tag)) ||
     typeof payload.exp !== "number" ||
     !Number.isSafeInteger(payload.exp) ||
     payload.exp + CLOCK_SKEW_SECONDS <= nowSeconds ||

@@ -1,14 +1,93 @@
+// Wrangler configuration for the workoholic Worker (production and Worker Previews).
+//
+// This file is the source of truth: every production deploy (wrangler deploy) and every Preview
+// (npx wrangler preview) applies it, and overwrites what was changed by hand in the dashboard.
+// Change a setting here, not in the dashboard. tools/setup.mjs (Workers Builds) and
+// tools/render.mjs (tools/deploy.sh) fill in the placeholder values before a production deploy.
+//
+// Reference for every key below:
+//   https://developers.cloudflare.com/workers/wrangler/configuration/#inheritable-keys
+// Replace the part after # with the anchor named next to each setting, for example
+// #observability or #r2-buckets, to go straight to that section.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "workoholic",
   "main": "apps/web/src/index.ts",
+  // Runtime behaviour this code was written against. Anchor: #inheritable-keys.
+  // https://developers.cloudflare.com/workers/configuration/compatibility-dates/
   "compatibility_date": "2026-03-01",
+  // Node.js APIs in the Worker. @cloudflare/playwright (Browser Rendering) needs them.
+  // https://developers.cloudflare.com/workers/runtime-apis/nodejs/#get-started
   "compatibility_flags": [
     "nodejs_compat"
   ],
-  "workers_dev": false,
+
+  // Production workers.dev address (workoholic.<subdomain>.workers.dev). On, so that a deploy
+  // does not switch it off: a deploy sets the address to this value, whatever the dashboard says.
+  // Result: the address answers. It is public until Cloudflare Access protects it (see README).
+  // https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#manage-access-to-workersdev
+  "workers_dev": true,
+  // Preview addresses (<preview>-workoholic.<subdomain>.workers.dev). Worker Previews are served
+  // here, and Workers Builds reports their status on pull requests. On for the same reason.
+  // Result: every Preview gets an address. It is public until Cloudflare Access protects it.
+  // https://developers.cloudflare.com/workers/previews/custom-domains/#enable-workersdev-preview-urls
   "preview_urls": true,
-  "previews": {},
+
+  // Workers Caching (the Worker's own response cache) stays off. Responses depend on the signed-in
+  // user (dashboard, API, Access sign-in), and the Worker sets its own Cache-Control headers.
+  // Result: nothing is cached by this layer, in production and in Previews (see previews below).
+  // https://developers.cloudflare.com/workers/cache/configuration/#disable-caching
+  "cache": {
+    "enabled": false
+  },
+
+  // Worker Previews: a separate copy of the Worker per branch. Previews do not inherit production
+  // settings, so anything a Preview needs must be repeated here.
+  // https://developers.cloudflare.com/workers/previews/configuration/#what-goes-in-the-previews-block
+  // Secrets for Previews: https://developers.cloudflare.com/workers/previews/configuration/#secrets
+  // No database, bucket, Secrets Store or Access variables are listed, so a Preview has no data and
+  // stays locked (503) instead of touching production resources. It still builds and starts, which
+  // is what the Workers Builds status check on a pull request verifies.
+  "previews": {
+    // Workers Caching off in Previews as well, so a Preview behaves like production.
+    // https://developers.cloudflare.com/workers/cache/configuration/#disable-caching
+    "cache": {
+      "enabled": false
+    },
+    // Logs, traces and Issues for Previews, kept apart from production. Previews are low-traffic,
+    // so every request is traced.
+    // https://developers.cloudflare.com/workers/previews/test-and-debug/#logs-and-traces
+    // Result: a Preview's Observability tab shows its requests, errors and traces.
+    "observability": {
+      "enabled": true,
+      "logs": {
+        "enabled": true,
+        "invocation_logs": true,
+        "head_sampling_rate": 1,
+        "persist": true
+      },
+      "traces": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true
+      },
+      "issues": {
+        "enabled": true
+      },
+      "redact_query_string": true
+    }
+  },
+
+  // Workers Logs, traces and Issues for production. Previews have their own block above.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#observability
+  // Logs: https://developers.cloudflare.com/workers/observability/logs/workers-logs/#enable-workers-logs
+  //   (#invocation-logs, #head-based-sampling)
+  // Traces: https://developers.cloudflare.com/workers/observability/traces/#how-to-enable-tracing
+  //   (#sampling)
+  // Issues: https://developers.cloudflare.com/workers/wrangler/configuration/#issues
+  // redact_query_string is described in node_modules/wrangler/config-schema.json (Observability).
+  // Result: every request is logged and kept in the dashboard, 5 percent are traced, errors are
+  // grouped as Issues, and query strings are left out of logged URLs.
   "observability": {
     "enabled": true,
     "logs": {
@@ -27,17 +106,29 @@
     },
     "redact_query_string": true
   },
+
+  // Custom domain for production. The route is dropped when PUBLIC_HOST is empty (tools/render.mjs),
+  // or in a Workers Builds deploy without PUBLIC_HOST, where the app runs on its workers.dev address
+  // (tools/setup.mjs --workers-build). A Preview never gets a route.
+  // https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#set-up-a-custom-domain-in-your-wrangler-configuration-file
   "routes": [
     {
       "pattern": "__PUBLIC_HOST__",
       "custom_domain": true
     }
   ],
+
+  // Static files from apps/web/public. The Worker runs first for every request, so it can set the
+  // security headers and check Access before an asset is served.
+  // https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
   "assets": {
     "directory": "apps/web/public",
     "binding": "ASSETS",
     "run_worker_first": true
   },
+
+  // The production database. tools/setup.mjs looks up the ID by name and applies the migrations.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#d1-databases
   "d1_databases": [
     {
       "binding": "DB",
@@ -46,12 +137,18 @@
       "migrations_dir": "migrations"
     }
   ],
+
+  // Bucket for evidence: one JSON record per verified job application.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#r2-buckets
   "r2_buckets": [
     {
       "binding": "EVIDENCE",
       "bucket_name": "workoholic-evidence"
     }
   ],
+
+  // The durable job automation, run step by step with retries.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#workflows
   "workflows": [
     {
       "name": "workoholic-job-automation",
@@ -59,19 +156,33 @@
       "class_name": "JobAutomationWorkflow"
     }
   ],
+
+  // Schedule, in UTC: 09:00 on the 10th to the 13th of every month. Each firing starts the month's
+  // application run once; the Worker also checks its own time window before it starts anything.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#triggers
   "triggers": {
     "crons": [
       "0 9 10-13 * *"
     ]
   },
+
+  // Browser Rendering (Browser Run), used by the job automation (through @cloudflare/playwright) on the job site.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#browser-run
   "browser": {
     "binding": "BROWSER"
   },
+
+  // Outgoing e-mail through Cloudflare Email Service.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#email-bindings
   "send_email": [
     {
       "name": "EMAIL"
     }
   ],
+
+  // The key that encrypts the stored configuration, read from the account's Secrets Store.
+  // The entry is dropped when SECRETS_STORE_ID is empty, and tools/deploy.sh then refuses to deploy.
+  // https://developers.cloudflare.com/secrets-store/integrations/workers/#via-wrangler
   "secrets_store_secrets": [
     {
       "binding": "WORKOHOLIC_CONFIG_KEY",
@@ -79,6 +190,16 @@
       "secret_name": "WORKOHOLIC_CONFIG_KEY"
     }
   ],
+
+  // Plain-text settings for production (secrets are set with wrangler secret put, never here).
+  // https://developers.cloudflare.com/workers/configuration/environment-variables/#add-environment-variables-via-wrangler
+  // CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD let the Worker verify the Access token itself:
+  // https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy
+  // CF_ACCESS_AUD is one audience tag, or several separated by commas: the custom domain, the
+  // workers.dev address and the Previews can each be covered by a different Access application
+  // (host name, Worker or account policy), and each signs its tokens with its own tag. Copy each tag
+  // from the Worker's Access tab (Application values) or from the host name application in Zero Trust.
+  // Result: a token from any listed application is accepted, any other is refused.
   "vars": {
     "PUBLIC_BASE_URL": "https://__PUBLIC_HOST__",
     "CF_ACCESS_TEAM_DOMAIN": "__CF_ACCESS_TEAM_DOMAIN__",
