@@ -39,5 +39,7 @@ Dependabot (`.github/dependabot.yml`) updates workflow actions, with a 7-day coo
 
 ## Workflow pins
 
-Every action must be pinned by commit SHA, with the version in a comment. Dependabot keeps the pins up to date. GitHub enforces this with the repository setting that requires actions to be pinned to a full-length commit SHA, so an unpinned action does not run. There is no `actions.lock` any more.
+Workflow action references use readable version tags, while `.github/workflows/actions.lock` pins every direct and transitive action dependency to a verified commit SHA. GitHub runs the locked commits rather than resolving the tags at runtime. Dependabot updates action versions and their corresponding lockfile entries together.
+
+Run `gh actions-lock` from the repository root whenever a workflow adds, changes or removes an action reference. The command regenerates the lockfile; do not edit `actions.lock` by hand. Review lockfile changes because a changed commit SHA changes the action code that runs. Reusable workflows referenced through `jobs.<job_id>.uses` are not covered by the lockfile and must be pinned directly to a full commit SHA.
 
