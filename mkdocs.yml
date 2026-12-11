@@ -1,8 +1,8 @@
 # The documentation site. tools/docs-site.mjs assembles site-docs/ from
 # README.md, docker/README.md and docs/, taking repo_url and the page titles
-# from this file; `mkdocs build` then writes the site to site/. No site_url
+# from this file; `zensical build` then writes the site to site/. No site_url
 # is set, so the build does not depend on the address it is served from.
-# MkDocs and the Material theme come from the Ubuntu archive (see docs.yml).
+# Zensical is installed from PyPI into the repository-local .venv-docs/; this is the documented exception to the APT-only toolchain rule.
 site_name: Workoholic
 site_description: Applies for jobs on your behalf at StudentConsulting, at most ten per calendar month.
 repo_url: https://github.com/TheRuneForge/workoholic
@@ -13,23 +13,32 @@ nav:
   - Svenska: sv/README.md
 theme:
   name: material
+  variant: modern
   language: en
   font: false
   features:
     - content.code.copy
     - navigation.footer
+    - navigation.path
+    - navigation.sections
     - navigation.top
     - search.highlight
+    - search.suggest
+    - toc.follow
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: indigo
+      accent: teal
       toggle:
-        icon: material/weather-sunny
+        icon: lucide/sun
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: indigo
+      accent: teal
       toggle:
-        icon: material/weather-night
+        icon: lucide/moon
         name: Switch to light mode
 plugins:
   - search

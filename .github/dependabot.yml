@@ -93,3 +93,25 @@ updates:
         update-types:
           - minor
           - patch
+
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Stockholm
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    assignees:
+      - DataRunesmith
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types:
+          - minor
+          - patch
