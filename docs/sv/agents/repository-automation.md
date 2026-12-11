@@ -30,10 +30,12 @@ Vad repot gör automatiskt och vad det behöver från ägaren. Läs detta innan 
 Hämta commit-SHA från CodeRabbits senaste inskickade granskning och jämför den med aktuell PR-head innan auto-merge aktiveras. Använd samma SHA med GitHub CLI-flaggan --match-head-commit:
 
 ~~~sh
+set -euo pipefail
 PR=123
 REVIEWED_HEAD_SHA="$(gh pr view "$PR" --json reviews --jq '[.reviews[] | select(.author.login == "coderabbitai")][-1].commit.oid')"
 CURRENT_HEAD_SHA="$(gh pr view "$PR" --json headRefOid --jq '.headRefOid')"
-test -n "$REVIEWED_HEAD_SHA" && test "$REVIEWED_HEAD_SHA" = "$CURRENT_HEAD_SHA"
+test -n "$REVIEWED_HEAD_SHA"
+test "$REVIEWED_HEAD_SHA" = "$CURRENT_HEAD_SHA"
 gh pr merge "$PR" --auto --squash --match-head-commit "$REVIEWED_HEAD_SHA"
 ~~~
 
@@ -89,26 +91,15 @@ flowchart TD
 
 ## Etiketter
 
-`.github/workflows/labeler.yml` körs för varje pull request från samma repo.
-
-- Sökvägsetiketter hämtas från `.github/labeler.yml` (`actions/labeler` med `sync-labels`), så en etikett försvinner när dess filer lämnar PR:en.
-- Titelbaserade etiketter följer Conventional Commits-prefixet: `feat` ger `enhancement`, `fix` ger `bug`, `docs` ger `documentation`, `security` ger `security`, `deps` ger `dependencies`, och `!` ger `breaking`. De synkroniseras vid varje körning; etiketter som inte hanteras av titeln tas inte bort.
-- PR:er från forks och Dependabot hoppas över: de får en skrivskyddad token och `pull_request_target` är avsiktligt avstängt. En underhållare sätter etiketter manuellt på dessa.
+Repot har inget .github/workflows/labeler.yml eller .github/labeler.yml. Etiketter på issues och pull requests hanteras manuellt av underhållarna i GitHub; inga etiketter synkroniseras automatiskt.
 
 ## Ansvariga
 
-`.github/workflows/assign.yml` tilldelar ansvariga till nya PR:er och ärenden. Den läser `CODEOWNERS` från målgrenen, tilldelar ägarna för ändrade filer (sista matchande regel gäller), faller tillbaka på alla listade ägare och lägger till författaren om det är en person. Ett ärende som redan har en ansvarig lämnas orört. Samma undantag som för etiketter gäller.
+Repot har inget .github/workflows/assign.yml. Nya issues och pull requests tilldelas inte automatiskt. Underhållarna tilldelar ansvarig manuellt i GitHub när det behövs. Låt en issue som redan har en ansvarig vara oförändrad; fork- och Dependabot-PR:er hanteras manuellt på samma sätt som vid etikettering.
 
-## Säkerhetsärenden
+## Säkerhetslarm
 
-`.github/workflows/security-alert-issues.yml` körs var sjätte timme och vid behov. Den omvandlar Dependabot-, code scanning- och secret scanning-larm till ärenden märkta med `security-alert`, larmtypen och `severity:<level>`. Ett ärende öppnas igen om larmet återkommer och stängs som slutfört när larmet åtgärdas eller avfärdas. Varje larmärende tilldelas kodägarna från `CODEOWNERS` och kontona som öppnar korrigerande PR:er: användarnamnen i repo-variabeln `ALERT_WORKERS`. Om variabeln saknas tilldelas endast kodägarna. Ett öppet ärende som saknar någon av dem får den vid nästa körning; ingen tas bort.
-
-Standard-`GITHUB_TOKEN` kan inte läsa larmen, så arbetsflödet använder en GitHub App:
-
-- Repo-variabeln `ALERTS_APP_CLIENT_ID` och hemligheten `ALERTS_APP_PRIVATE_KEY`.
-- Appbehörigheter, endast läsning: Dependabot alerts, code scanning alerts och secret scanning alerts.
-
-Publika repos visar inte känsliga detaljer i ärendet: ett Dependabot-ärende innehåller endast larmnumret och allvarlighetsgraden, och secret scanning-larm skapar inga ärenden. Läs dem i fliken Security.
+Repot har inget .github/workflows/security-alert-issues.yml. Bevaka Dependabot- och code-scanning-larm i repots flik Security och via GitHubs aviseringar. Förvänta dig inte att larm automatiskt skapar, tilldelar, öppnar igen eller stänger issues.
 
 ## Beroenden
 

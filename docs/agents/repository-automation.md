@@ -30,10 +30,12 @@ What the repository does by itself, and what it needs from the owner. Read this 
 Before enabling auto-merge, take the commit SHA from CodeRabbit's latest submitted review and compare it with the current PR head. Use the same reviewed SHA with GitHub CLI's --match-head-commit flag:
 
 ~~~sh
+set -euo pipefail
 PR=123
 REVIEWED_HEAD_SHA="$(gh pr view "$PR" --json reviews --jq '[.reviews[] | select(.author.login == "coderabbitai")][-1].commit.oid')"
 CURRENT_HEAD_SHA="$(gh pr view "$PR" --json headRefOid --jq '.headRefOid')"
-test -n "$REVIEWED_HEAD_SHA" && test "$REVIEWED_HEAD_SHA" = "$CURRENT_HEAD_SHA"
+test -n "$REVIEWED_HEAD_SHA"
+test "$REVIEWED_HEAD_SHA" = "$CURRENT_HEAD_SHA"
 gh pr merge "$PR" --auto --squash --match-head-commit "$REVIEWED_HEAD_SHA"
 ~~~
 
@@ -97,3 +99,6 @@ Workflow action references use readable version tags, while `.github/workflows/a
 
 Run `gh actions-lock` from the repository root whenever a workflow adds, changes or removes an action reference. The command regenerates the lockfile; do not edit `actions.lock` by hand. Review lockfile changes because a changed commit SHA changes the action code that runs. Reusable workflows referenced through `jobs.<job_id>.uses` are not covered by the lockfile and must be pinned directly to a full commit SHA.
 
+## Security alerts
+
+There is no .github/workflows/security-alert-issues.yml in this repository. Monitor Dependabot and code-scanning alerts in the repository's Security tab and GitHub notifications; do not expect alert issues to be created or maintained automatically.
