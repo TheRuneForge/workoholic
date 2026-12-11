@@ -167,9 +167,8 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
-| `ci.yml` | merge queue | installerar beroenden, kör testerna och typkontrollen, torrkör driftsättningen och kontrollerar adresser |
-| `pages.yml` | pull requests, `main` | bygger dokumentationen och publicerar den på GitHub Pages från `main` |
-| `security.yml` | merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
+| `ci.yml` | pull requests | Installerar beroenden, kör tester och typkontroll, torrkör driftsättning och kontrollerar adresser |
+| `docs.yml` | dokumentations-PR:ar, `main` | Bygger dokumentationen med MkDocs och publicerar den på GitHub Pages från `main` |
 
 Åtgärderna är fästa vid commit-SHA. Merge sker via GitHubs egen merge queue.
 

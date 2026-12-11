@@ -14,10 +14,10 @@ This page is for coding agents and maintainers. Read it before you change a runn
 
 | Package | Pin | Installed by |
 |---|---|---|
-| `nodejs` | `22.22.*` | `ci.yml`, `pages.yml`, the Dockerfile |
-| `npm` | `9.2.*` | `ci.yml`, `pages.yml`, the Dockerfile |
-| `mkdocs` | `1.6.*` | `pages.yml` |
-| `mkdocs-material` | `9.6.*` | `pages.yml` |
+| `nodejs` | `22.22.*` | `ci.yml`, `docs.yml`, the Dockerfile |
+| `npm` | `9.2.*` | `ci.yml`, `docs.yml`, the Dockerfile |
+| `mkdocs` | `1.6.*` | `docs.yml` |
+| `mkdocs-material` | `9.6.*` | `docs.yml` |
 
 The versions were read from the Ubuntu archive index (`dists/resolute`) on 2026-12-01: `nodejs` 22.22.1, `npm` 9.2.0, `mkdocs` 1.6.1, `mkdocs-material` 9.6.4. Only the packages above are pinned. What they depend on is resolved by apt from the archive as it is when the job runs.
 
