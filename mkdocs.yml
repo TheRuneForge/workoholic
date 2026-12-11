@@ -2,7 +2,7 @@
 # README.md, docker/README.md and docs/, taking repo_url and the page titles
 # from this file; `mkdocs build` then writes the site to site/. No site_url
 # is set, so the build does not depend on the address it is served from.
-# MkDocs and the Material theme come from the Ubuntu archive (see pages.yml).
+# MkDocs and the Material theme come from the Ubuntu archive (for the local documentation build).
 site_name: Workoholic
 site_description: Applies for jobs on your behalf at StudentConsulting, at most ten per calendar month.
 repo_url: https://github.com/TheRuneForge/workoholic
