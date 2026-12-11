@@ -168,7 +168,7 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
 | `ci.yml` | pull requests | Installerar beroenden, kör tester och typkontroll, torrkör driftsättning och kontrollerar adresser |
-| `pages.yml` | dokumentations-PR:ar, `main` | Bygger dokumentationen med MkDocs och publicerar den på GitHub Pages från `main` |
+| `docs.yml` | dokumentations-PR:ar, `main` | Bygger dokumentationen med MkDocs och publicerar den på GitHub Pages från `main` |
 
 Åtgärderna är fästa vid commit-SHA. Merge sker via GitHubs egen merge queue.
 
