@@ -168,6 +168,7 @@ The script is safe to run again: existing resources are reused, and the encrypti
 | Workflow | Runs on | What it does |
 |---|---|---|
 | `ci.yml` | pull requests | Installs dependencies, runs tests and typecheck, dry-runs deployment and checks addresses |
+| `pages.yml` | documentation pull requests, `main` | Builds the documentation with MkDocs and publishes it to GitHub Pages from `main` |
 
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.
 
