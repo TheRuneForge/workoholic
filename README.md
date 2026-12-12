@@ -173,3 +173,9 @@ The script is safe to run again: existing resources are reused, and the encrypti
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.
 
 Svenska: se [docs/sv/README.md](docs/sv/README.md).
+
+## Tools & open-source support
+
+The organization uses a range of developer tools and services from [GitHub](https://github.com/), [Cloudflare](https://www.cloudflare.com/), [CodeRabbit](https://www.coderabbit.ai/oss), [DeepSource](https://deepsource.com/), [Mend Renovate](https://github.com/apps/renovate), [Semgrep](https://semgrep.dev/), [Slack](https://slack.com/), [Socket](https://socket.dev/), [SonarSource](https://www.sonarsource.com/open-source/), [Docker](https://www.docker.com/), [OpenAI](https://openai.com/) and [Anthropic](https://www.anthropic.com/). Their public open-source offers, free tiers and eligibility conditions are summarized
+
+See [SPONSORS.md](SPONSORS.md) for official programme links, details and eligibility. This acknowledgement distinguishes free product access from confirmed cash sponsorships.
