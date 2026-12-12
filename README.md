@@ -173,3 +173,9 @@ The script is safe to run again: existing resources are reused, and the encrypti
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.
 
 Svenska: se [docs/sv/README.md](docs/sv/README.md).
+
+## Sponsors & free services
+
+This project benefits from free open-source infrastructure, security tooling and review services, including [GitHub](https://github.com/), [CodeRabbit](https://www.coderabbit.ai/) and [Socket Security](https://socket.dev/). [Semgrep](https://semgrep.dev/) previously provided free static-analysis access and is acknowledged for that support; it is no longer part of the current CI setup. [ChatGPT and Codex](https://openai.com/) are used for AI-assisted development and review, without claiming sponsorship or free credits.
+
+See [SPONSORS.md](SPONSORS.md) for details and free-tier limits.
