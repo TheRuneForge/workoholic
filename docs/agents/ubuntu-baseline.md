@@ -5,21 +5,21 @@ This page is for coding agents and maintainers. Read it before you change a runn
 ## The rule
 
 - Every job on Linux runs on `ubuntu-latest`, which is Ubuntu 26.04 LTS (Resolute Raccoon, released April 2026). Do not write a fixed label such as `ubuntu-26.04`.
-- Tools and toolchains that a workflow or the container image installs come from the Ubuntu archive with APT, and nowhere else. Do not use `setup-node`, `setup-python`, `dtolnay/rust-toolchain` or similar actions, `pip`, `pipx` or a downloaded binary for them.
+- System toolchains come from Ubuntu APT. Zensical is the one documented exception: its exact dependency set is pinned in `requirements-docs.txt` and installed from PyPI into the ignored repository-local `.venv-docs/`. It is used only for documentation and is separate from application dependencies. Do not use `setup-node`, `setup-python`, `dtolnay/rust-toolchain` or similar actions, `pip`, `pipx` or a downloaded binary for them.
 - An installed package is pinned to the **major.minor** version Ubuntu 26.04 ships, written as a version glob in the `apt-get install` command: `'nodejs=22.22.*'`. The patch part and the Ubuntu revision float, so a security or bug-fix update from `resolute-updates` or `resolute-security` is taken on the next job or image build. A new major or minor version is not taken until someone changes the pin.
 - `--allow-downgrades` is in the command because the runner image can already hold a different version of a pinned package, and the pin has to win. `-o Acquire::Retries=3` makes apt retry a download that fails. `echo /usr/bin >> "$GITHUB_PATH"` makes the installed programs come before the toolchains the runner image ships itself.
-- Code and scripts must run on what the pins give: Node.js 22 and npm 9, and MkDocs 1.6 with the Material theme 9.6 for the documentation.
+- Code and scripts must run on what the pins give: Node.js 22 and npm 9. Zensical 0.1.6 builds the documentation from the repository-local Python environment.
 
 ## What the pins are
 
 | Package | Pin | Installed by |
 |---|---|---|
-| `nodejs` | `22.22.*` | `ci.yml`, `pages.yml`, the Dockerfile |
-| `npm` | `9.2.*` | `ci.yml`, `pages.yml`, the Dockerfile |
-| `mkdocs` | `1.6.*` | `pages.yml` |
-| `mkdocs-material` | `9.6.*` | `pages.yml` |
+| `nodejs` | `22.22.*` | `ci.yml`, `docs.yml`, the Dockerfile |
+| `npm` | `9.2.*` | `ci.yml`, the Dockerfile |
+| `python3` | `3.14.*` | `docs.yml` |
+| `python3-venv` | `3.14.*` | `docs.yml` |
 
-The versions were read from the Ubuntu archive index (`dists/resolute`) on 2026-12-01: `nodejs` 22.22.1, `npm` 9.2.0, `mkdocs` 1.6.1, `mkdocs-material` 9.6.4. Only the packages above are pinned. What they depend on is resolved by apt from the archive as it is when the job runs.
+The Ubuntu APT pins cover Python and system toolchains. Zensical 0.1.6 and every resolved Python dependency are pinned in `requirements-docs.txt`; no MkDocs packages are installed from APT.
 
 ## What is not installed from APT
 
