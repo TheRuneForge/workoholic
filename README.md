@@ -170,7 +170,7 @@ The script is safe to run again: existing resources are reused, and the encrypti
 | `ci.yml` | pull requests | Installs dependencies, runs tests and typecheck, dry-runs deployment and checks addresses |
 | `docs.yml` | documentation pull requests, `main` | Builds the documentation with Zensical in an isolated Python environment and publishes it to GitHub Pages from `main` |
 
-Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.
+Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Pull requests are merged with owner approval using squash; this repository does not use a merge queue.
 
 Svenska: se [docs/sv/README.md](docs/sv/README.md).
 

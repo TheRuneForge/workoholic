@@ -170,6 +170,6 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 | `ci.yml` | pull requests | Installerar beroenden, kör tester och typkontroll, torrkör driftsättning och kontrollerar adresser |
 | `docs.yml` | dokumentations-PR:ar, `main` | Bygger dokumentationen med Zensical i en separat Python-miljö och publicerar den på GitHub Pages från `main` |
 
-Åtgärderna är fästa vid commit-SHA. Merge sker via GitHubs egen merge queue.
+Åtgärderna är fästa vid commit-SHA. PR:ar mergas med ägarens godkännande och squash; repot använder ingen merge-kö.
 
 English: see [README.md](../../README.md).
