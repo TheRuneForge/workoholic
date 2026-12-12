@@ -47,7 +47,8 @@ switch (command) {
 }
 `, { mode: 0o755 });
 
-  const result = spawnSync("sh", ["-e", "-c", validationScript()], {
+  writeFileSync(join(dir, "validation.sh"), validationScript(), { mode: 0o600 });
+  const result = spawnSync("sh", ["-e", "validation.sh"], {
     cwd: dir,
     encoding: "utf8",
     env: {
