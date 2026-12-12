@@ -27,6 +27,7 @@ jobs:
       - name: Validate release pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           release_prs="$(gh pr list --state open --base main --json headRefName,headRefOid --jq '.[] | select(.headRefName | startswith("release-please--branches--main")) | [.headRefName, .headRefOid] | @tsv')"
           while IFS="$(printf '\t')" read -r branch head_sha; do
