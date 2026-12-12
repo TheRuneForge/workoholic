@@ -10,6 +10,8 @@ workflows:
     '.github/workflows/labeler.yml':
         - 'actions/github-script@v9.0.0'
         - 'actions/labeler@v7.0.0'
+    '.github/workflows/no-suppressions.yml':
+        - 'actions/checkout@v4.4.0'
     '.github/workflows/pages.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
@@ -28,8 +30,6 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'aquasecurity/trivy-action@v0.36.0'
         - 'github/codeql-action@v4.39.5'
-    '.github/workflows/stale.yml':
-        - 'actions/stale@v11.0.0'
 dependencies:
     'actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae':
         ref: 'v5.0.5'
@@ -44,6 +44,11 @@ dependencies:
     'actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8':
         ref: 'v6.0.1'
         commit: 'sha1-8e8c483db84b4bee98b60c0593521ed34d9990e8'
+        owner_id: 44036562
+        repo_id: 197814629
+    'actions/checkout@v4.4.0':
+        ref: 'v4.4.0'
+        commit: 'sha1-11d5960a326750d5838078e36cf38b85af677262'
         owner_id: 44036562
         repo_id: 197814629
     'actions/checkout@v7.0.1':
@@ -76,11 +81,6 @@ dependencies:
         commit: 'sha1-bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13'
         owner_id: 44036562
         repo_id: 177139928
-    'actions/stale@v11.0.0':
-        ref: 'v11.0.0'
-        commit: 'sha1-4391f3da665fdf50b6810c1a66712fb9ba21aa93'
-        owner_id: 44036562
-        repo_id: 200437066
     'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
         ref: 'v7.0.0'
         commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
