@@ -1,11 +1,9 @@
 name: CI
 
 on:
-  merge_group:
-    types:
-      - checks_requested
-    branches:
-      - main
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
 
     permissions:
