@@ -26,14 +26,14 @@ const { appendFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 appendFileSync("calls.jsonl", JSON.stringify(args) + "\\n");
 const { pulls, builds, fail } = JSON.parse(process.env.RELEASE_FIXTURE);
-const command = args.slice(0, 2).join(" ");
+const command = args[0] === "api" ? "api" : args.slice(0, 2).join(" ");
 if (command === fail) {
   console.error(command + " failed");
   process.exit(7);
 }
 switch (command) {
-  case "pr list":
-    for (const [branch, head] of pulls) console.log(branch + "\\t" + head);
+  case "api":
+    for (const [branch, head] of pulls) if (branch.startsWith("release-please--branches--main")) console.log(branch + "\\t" + head);
     break;
   case "run list": {
     const branch = args[args.indexOf("--branch") + 1];
@@ -53,6 +53,7 @@ switch (command) {
     encoding: "utf8",
     env: {
       PATH: `${dir}${delimiter}${process.env.PATH}`,
+      GH_REPO: "acme/demo",
       RELEASE_FIXTURE: JSON.stringify({ pulls, builds, fail }),
     },
     timeout: 5_000,
@@ -60,8 +61,8 @@ switch (command) {
   assert.ifError(result.error);
   const [list, ...actions] = readFileSync(calls, "utf8").trimEnd().split("\n").map(JSON.parse);
   // The fake returns the TSV that gh emits after applying this query.
-  assert.deepEqual(list.slice(0, -1), [
-    "pr", "list", "--state", "open", "--base", "main", "--json", "headRefName,headRefOid", "--jq",
+  assert.deepEqual(list.slice(0, 4), [
+    "api", "--paginate", "repos/acme/demo/pulls?state=open&base=main&per_page=100", "--jq",
   ]);
   assert.match(list.at(-1), /startswith\("release-please--branches--main"\)/);
   return { ...result, actions };
@@ -97,15 +98,22 @@ test("dispatches CI only for release branch heads that have no current build", (
   ]);
 });
 
-for (const command of ["pr list", "run list", "workflow run"]) {
+for (const command of ["api", "run list", "workflow run"]) {
   test(`fails the validation step when gh ${command} fails`, (t) => {
     const result = validate(t, { pulls: [[existing, head]], fail: command });
     assert.equal(result.status, 7, result.stderr);
     assert.ok(result.stderr.includes(`${command} failed`));
     assert.deepEqual(result.actions, {
-      "pr list": [],
+      api: [],
       "run list": [lookup(existing)],
       "workflow run": [lookup(existing), dispatch(existing)],
     }[command]);
   });
 }
+
+test("finds release PRs beyond the default 30-item list window", (t) => {
+  const ordinary = Array.from({ length: 35 }, (_, i) => ["feature/" + i, head]);
+  const result = validate(t, { pulls: [...ordinary, [unbuilt, previous]] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.actions, [lookup(unbuilt), dispatch(unbuilt)]);
+});

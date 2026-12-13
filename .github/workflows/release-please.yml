@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Create or update release pull request
         id: release
-        uses: googleapis/release-please-action@v5.0.0
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -29,7 +29,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          release_prs="$(gh pr list --state open --base main --json headRefName,headRefOid --jq '.[] | select(.headRefName | startswith("release-please--branches--main")) | [.headRefName, .headRefOid] | @tsv')"
+          release_prs="$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '.[] | select(.head.ref | startswith("release-please--branches--main")) | [.head.ref, .head.sha] | @tsv')"
           while IFS="$(printf '\t')" read -r branch head_sha; do
             [ -n "$branch" ] || continue
             last_sha="$(gh run list --workflow ci.yml --branch "$branch" --limit 1 --json headSha --jq '.[0].headSha // ""')"
