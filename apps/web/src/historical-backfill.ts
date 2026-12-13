@@ -135,32 +135,46 @@ function toJobCandidate(application: StudentConsultingHistoricalApplication): Jo
   };
 }
 
+const COUNTRY_CODES = new Map<string, { country: string; countryCode: string }>([
+  ["SE", { country: "Sverige", countryCode: "SE" }],
+  ["SWE", { country: "Sverige", countryCode: "SE" }],
+  ["752", { country: "Sverige", countryCode: "SE" }],
+  ["NO", { country: "Norge", countryCode: "NO" }],
+  ["NOR", { country: "Norge", countryCode: "NO" }],
+  ["578", { country: "Norge", countryCode: "NO" }],
+  ["DK", { country: "Danmark", countryCode: "DK" }],
+  ["DNK", { country: "Danmark", countryCode: "DK" }],
+  ["208", { country: "Danmark", countryCode: "DK" }],
+]);
+const COUNTRY_NAMES = new Map<string, { country: string; countryCode: string }>([
+  ["sverige", { country: "Sverige", countryCode: "SE" }],
+  ["sweden", { country: "Sverige", countryCode: "SE" }],
+  ["norge", { country: "Norge", countryCode: "NO" }],
+  ["norway", { country: "Norge", countryCode: "NO" }],
+  ["danmark", { country: "Danmark", countryCode: "DK" }],
+  ["denmark", { country: "Danmark", countryCode: "DK" }],
+]);
+
 function normalizeCountry(
   country?: string,
   countryCode?: string,
 ): { country?: string; countryCode?: string } {
-  const code = countryCode?.trim().toUpperCase();
-  if (code === "SE" || code === "SWE" || code === "752") {
-    return { country: (country?.trim() ? country.trim() : "Sverige"), countryCode: "SE" };
-  }
-  if (code === "NO" || code === "NOR" || code === "578") {
-    return { country: (country?.trim() ? country.trim() : "Norge"), countryCode: "NO" };
-  }
-  if (code === "DK" || code === "DNK" || code === "208") {
-    return { country: (country?.trim() ? country.trim() : "Danmark"), countryCode: "DK" };
-  }
-  const normalized = country?.trim().toLocaleLowerCase("sv-SE") ?? "";
-  if (normalized === "sverige" || normalized === "sweden") {
-    return { country: (country?.trim() ? country.trim() : "Sverige"), countryCode: "SE" };
-  }
-  if (normalized === "norge" || normalized === "norway") {
-    return { country: (country?.trim() ? country.trim() : "Norge"), countryCode: "NO" };
-  }
-  if (normalized === "danmark" || normalized === "denmark") {
-    return { country: (country?.trim() ? country.trim() : "Danmark"), countryCode: "DK" };
-  }
   const trimmedCountry = country?.trim();
-  return { country: trimmedCountry === "" ? undefined : trimmedCountry, countryCode: code === undefined || code === "" ? undefined : code };
+  const normalizedCode = countryCode?.trim().toUpperCase();
+  const normalizedName = trimmedCountry?.toLocaleLowerCase("sv-SE") ?? "";
+  const resolved =
+    (normalizedCode ? COUNTRY_CODES.get(normalizedCode) : undefined) ??
+    COUNTRY_NAMES.get(normalizedName);
+  if (resolved) {
+    return {
+      country: trimmedCountry === undefined || trimmedCountry === "" ? resolved.country : trimmedCountry,
+      countryCode: resolved.countryCode,
+    };
+  }
+  return {
+    country: trimmedCountry === "" ? undefined : trimmedCountry,
+    countryCode: normalizedCode === "" ? undefined : normalizedCode,
+  };
 }
 
 function normalizeScope(scope: string | undefined, title: string): string {

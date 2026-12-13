@@ -46,7 +46,7 @@ function cacheAccessSigningKeys(url: string, expires: number, keys: AccessJwk[])
 
 function hasControlCharacters(value: string): boolean {
   return [...value].some((char) => {
-    const code = char.charCodeAt(0);
+    const code = (char.codePointAt(0) ?? 0);
     return code < 32 || code === 127;
   });
 }
@@ -208,5 +208,5 @@ function decodeText(value: string): string {
 function decodeBase64url(value: string): Uint8Array<ArrayBuffer> {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return Uint8Array.from(binary, (char) => (char.codePointAt(0) ?? 0));
 }

@@ -36,14 +36,14 @@ jobs:
       - name: Install project dependencies
         run: npm ci --ignore-scripts --legacy-peer-deps
 
-      - name: Lint JavaScript and TypeScript
-        run: npm run lint
-
       - name: Run tests
         run: npm test
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Lint JavaScript and TypeScript
+        run: npm run lint
 
       - name: Deployment dry run
         run: sh tools/deploy.sh cloudflare.example.env --dry-run

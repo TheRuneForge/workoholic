@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g");
+const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCodePoint(27) + "[[]" + "[0-9;]*m", "g");
 // Renders a deployable copy of this repo with your own values.
 //
 //   node tools/render.mjs <values.env | - | kv:NAMESPACE> <out-dir>
