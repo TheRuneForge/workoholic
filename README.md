@@ -167,8 +167,9 @@ The script is safe to run again: existing resources are reused, and the encrypti
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `ci.yml` | pull requests | Installs dependencies, runs tests and typecheck, dry-runs deployment and checks addresses |
-| `docs.yml` | documentation pull requests, `main` | Builds the documentation with Zensical in an isolated Python environment and publishes it to GitHub Pages from `main` |
+| `ci.yml` | the merge queue | installs dependencies, runs the tests and the typecheck, dry-runs the deployment and checks addresses |
+| `docs.yml` | pull requests, `main` | builds the documentation and publishes it to GitHub Pages from `main` |
+| `security.yml` | the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
 
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Pull requests are merged with owner approval using squash; this repository does not use a merge queue.
 
