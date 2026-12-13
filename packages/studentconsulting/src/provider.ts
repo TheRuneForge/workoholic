@@ -549,7 +549,7 @@ export class StudentConsultingProvider implements JobProvider {
       };
       const datePatterns = [
         /\b\d{4}-\d{2}-\d{2}\b/g,
-        /\b\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}\b/g,
+        /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/g,
         /\b\d{1,2}\s+(?:jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{4}\b/gi,
       ];
       const rows = Array.from(browser.document.querySelectorAll("a[href]"))
@@ -1895,10 +1895,6 @@ async function safeInnerText(locator: BrowserLocator): Promise<string> {
 
 function normalize(value: string): string {
   return value.toLocaleLowerCase("sv-SE").replace(/\s+/g, " ").trim();
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function errorMessage(error: unknown): string {

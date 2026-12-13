@@ -17,7 +17,7 @@ export async function getReadiness(
   db: D1Database,
   env: DashboardAuthEnv & ConfigKeyEnv,
 ): Promise<ReadinessResult> {
-  let database = false;
+  let database: boolean;
   try {
     const result = await db.prepare("SELECT 1 AS ok").first<{ ok: number }>();
     database = Number(result?.ok ?? 0) === 1;

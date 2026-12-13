@@ -38,6 +38,18 @@ interface CertCache {
 }
 
 let certCache: CertCache | null = null;
+
+function cacheAccessSigningKeys(url: string, expires: number, keys: AccessJwk[]): AccessJwk[] {
+  certCache = { url, expires, keys };
+  return keys;
+}
+
+function hasControlCharacters(value: string): boolean {
+  return [...value].some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+}
 let lastForcedRefresh: { url: string; at: number } | null = null;
 
 // Every listed tag must be well formed, or none is accepted: a typo locks the
@@ -80,8 +92,8 @@ export async function authenticatedAccessIdentity(
     sub?: unknown;
   };
   try {
-    header = JSON.parse(decodeText(parts[0]));
-    payload = JSON.parse(decodeText(parts[1]));
+    header = JSON.parse(decodeText(parts[0])) as { alg?: unknown; kid?: unknown };
+    payload = JSON.parse(decodeText(parts[1])) as { iss?: unknown; aud?: unknown; exp?: unknown; nbf?: unknown; iat?: unknown; email?: unknown; sub?: unknown };
   } catch {
     return null;
   }
@@ -122,11 +134,11 @@ export async function authenticatedAccessIdentity(
     typeof payload.email !== "string" ||
     !payload.email ||
     payload.email.length > 320 ||
-    /[\u0000-\u001f\u007f]/.test(payload.email) ||
+    hasControlCharacters(payload.email) ||
     typeof payload.sub !== "string" ||
     !payload.sub ||
     payload.sub.length > 512 ||
-    /[\u0000-\u001f\u007f]/.test(payload.sub)
+    hasControlCharacters(payload.sub)
   ) {
     return null;
   }
@@ -178,8 +190,7 @@ async function accessSigningKeys(team: string, now: number, forceRefresh = false
     if (!response.ok) return null;
     const data = await response.json<{ keys?: unknown }>();
     if (!Array.isArray(data.keys)) return null;
-    certCache = { url, expires: now + CERT_CACHE_MS, keys: data.keys as AccessJwk[] };
-    return certCache.keys;
+    return cacheAccessSigningKeys(url, now + CERT_CACHE_MS, data.keys as AccessJwk[]);
   } catch {
     return null;
   }

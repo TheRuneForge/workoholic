@@ -36,7 +36,6 @@ import {
   getRun,
   scheduledRunId,
   updateRun,
-  type AutomationRunRow,
 } from "./storage";
 import { currentMonthKey, isApplicationAutomationWindow, isScheduledSafetyWindow } from "./time";
 
@@ -141,7 +140,7 @@ export default {
       }
     }
 
-    const activityExportMatch = url.pathname.match(/^\/api\/reports\/(\d{4}-\d{2})\/export\.txt$/);
+    const activityExportMatch = /^\/api\/reports\/(\d{4}-\d{2})\/export\.txt$/.exec(url.pathname);
     if (request.method === "GET" && activityExportMatch) {
       const monthlyExport = await loadActivityExport(env.DB, activityExportMatch[1]);
       if (!monthlyExport) {
@@ -164,7 +163,7 @@ export default {
       });
     }
 
-    const exportEmailMatch = url.pathname.match(/^\/api\/reports\/(\d{4}-\d{2})\/email$/);
+    const exportEmailMatch = /^\/api\/reports\/(\d{4}-\d{2})\/email$/.exec(url.pathname);
     if (request.method === "POST" && exportEmailMatch) {
       try {
         const monthlyExport = await loadActivityExport(env.DB, exportEmailMatch[1]);
@@ -211,7 +210,7 @@ export default {
       }
     }
 
-    const applicationRecheckMatch = url.pathname.match(/^\/api\/applications\/([^/]+)\/recheck$/);
+    const applicationRecheckMatch = /^\/api\/applications\/([^/]+)\/recheck$/.exec(url.pathname);
     if (request.method === "POST" && applicationRecheckMatch) {
       try {
         const applicationId = decodePathSegment(applicationRecheckMatch[1]);
@@ -228,9 +227,7 @@ export default {
       }
     }
 
-    const applicationNotSubmittedMatch = url.pathname.match(
-      /^\/api\/applications\/([^/]+)\/not-submitted$/,
-    );
+    const applicationNotSubmittedMatch = /^\/api\/applications\/([^/]+)\/not-submitted$/.exec(url.pathname);
     if (request.method === "POST" && applicationNotSubmittedMatch) {
       try {
         const applicationId = decodePathSegment(applicationNotSubmittedMatch[1]);
@@ -247,7 +244,7 @@ export default {
       }
     }
 
-    const runDetailMatch = url.pathname.match(/^\/api\/runs\/([^/]+)$/);
+    const runDetailMatch = /^\/api\/runs\/([^/]+)$/.exec(url.pathname);
     if (request.method === "GET" && runDetailMatch) {
       try {
         const runId = decodePathSegment(runDetailMatch[1]);
@@ -259,7 +256,7 @@ export default {
       }
     }
 
-    const stopRunMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/stop$/);
+    const stopRunMatch = /^\/api\/runs\/([^/]+)\/stop$/.exec(url.pathname);
     if (request.method === "POST" && stopRunMatch) {
       const runId = decodePathSegment(stopRunMatch[1]);
       const run = await getRun(env.DB, runId);
@@ -279,7 +276,6 @@ export default {
           workflowStatus = (await instance.status()).status;
         } catch (error) {
           if (!isMissingWorkflowInstance(error)) return jsonError(error, 502);
-          instance = null;
         }
         if (
           instance &&
@@ -304,7 +300,7 @@ export default {
       return Response.json({ runId, status: "failed", stopped: true });
     }
 
-    const deleteRunMatch = url.pathname.match(/^\/api\/runs\/([^/]+)$/);
+    const deleteRunMatch = /^\/api\/runs\/([^/]+)$/.exec(url.pathname);
     if (request.method === "DELETE" && deleteRunMatch) {
       const runId = decodePathSegment(deleteRunMatch[1]);
       const detail = await getRunDetail(env.DB, runId);

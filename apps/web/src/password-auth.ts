@@ -116,8 +116,8 @@ async function verifiedSession(
   ) {
     return null;
   }
-  return timingSafeEqual(await sessionMac(env.ADMIN_PASSWORD!, `${expiry}.${id}`), mac!)
-    ? { id: id!, expiresAtSeconds }
+  return timingSafeEqual(await sessionMac(env.ADMIN_PASSWORD!, `${expiry}.${id}`), mac)
+    ? { id: id, expiresAtSeconds }
     : null;
 }
 
@@ -227,9 +227,10 @@ export async function passwordAuthRoute(
       );
 
     const form = await request.formData().catch(() => null);
-    const given = String(form?.get("password") ?? "");
+    const passwordValue = form?.get("password");
+    const given = typeof passwordValue === "string" ? passwordValue : "";
     if (!passwordAuthConfigured(env) || !timingSafeEqual(given, env.ADMIN_PASSWORD!)) {
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      await new Promise((resolve) => { setTimeout(resolve, 800); });
       return renderLoginPage(
         passwordAuthConfigured(env) ? "Fel lösenord." : "ADMIN_PASSWORD saknas eller är för kort.",
       );

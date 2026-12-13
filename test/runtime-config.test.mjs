@@ -18,7 +18,7 @@ async function topLevelComments(file) {
   const lines = (await readFile(new URL(file, import.meta.url), "utf8")).split("\n");
   const found = [];
   for (const [index, line] of lines.entries()) {
-    const key = line.match(/^  "([^"]+)":/)?.[1];
+    const key = line.match(/^ {2}"([^"]+)":/)?.[1];
     if (!key || ["$schema", "name", "main"].includes(key)) continue;
     let comment = "";
     for (let i = index - 1; i >= 0 && /^\s*\/\//.test(lines[i]); i -= 1) comment = `${lines[i]}\n${comment}`;

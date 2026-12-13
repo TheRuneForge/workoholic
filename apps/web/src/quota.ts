@@ -91,7 +91,7 @@ export async function claimMonthlyApplicationSlot(
   }
 
   const won = await getSlotForApplication(db, applicationId);
-  return won && won.reportMonth === reportMonth && won.reservationOwner === reservationOwner
+  return won?.reportMonth === reportMonth && won.reservationOwner === reservationOwner
     ? won
     : null;
 }
@@ -184,7 +184,7 @@ async function getSlotForApplication(
       state: MonthlySlotState;
     }>();
 
-  return row && row.reservation_owner
+  return row?.reservation_owner
     ? {
         reportMonth: row.report_month,
         slotNo: Number(row.slot_no),

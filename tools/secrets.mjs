@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g");
 // Upload secrets for the deployed Worker from secrets.env.
 //
 //   npm run secrets:push
@@ -49,7 +50,7 @@ const run = spawnSync("npm", ["exec", "--", "wrangler", "secret", "bulk", "--nam
   env: { ...process.env, CI: "1" },
 });
 if (run.status !== 0) {
-  console.error(`${run.stdout}${run.stderr}`.replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").slice(-10).join("\n"));
+  console.error(`${run.stdout}${run.stderr}`.replace(ANSI_ESCAPE_PATTERN, "").trim().split("\n").slice(-10).join("\n"));
   process.exit(run.status ?? 1);
 }
 console.log(`Uploaded ${names.length} secret(s): ${names.join(", ")}`);

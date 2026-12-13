@@ -16,13 +16,13 @@ function savedTheme() {
   if (themes.has(v)) return v;
   try {
     v = localStorage.getItem(themeStorageKey) || "";
-  } catch (_) {}
+  } catch { /* Theme storage is optional. */ }
   return themes.has(v) ? v : "";
 }
 function persistTheme(theme) {
   try {
     localStorage.setItem(themeStorageKey, theme);
-  } catch (_) {}
+  } catch { /* Theme storage is optional. */ }
   // A shared parent domain (set at deploy) lets sibling sites share the theme.
   var sharedDomain = "__THEME_COOKIE_DOMAIN__";
   var shared =
@@ -81,7 +81,7 @@ async function api(path, options) {
       message = text;
     try {
       message = JSON.parse(text).error || text;
-    } catch (_) {}
+    } catch { /* Theme storage is optional. */ }
     throw new Error(message);
   }
   return r.json();
@@ -194,7 +194,7 @@ function setupExportEmail() {
       } catch (e) {
         if (out) out.textContent = "Kunde inte skicka: " + e.message;
       } finally {
-        b.disabled = false;
+        b.removeAttribute("disabled");
       }
     };
   });

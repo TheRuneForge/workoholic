@@ -4,7 +4,7 @@ import net from "node:net";
 import test from "node:test";
 import { createGateway, isBlockedPath, withoutHopByHop } from "../docker/gateway.mjs";
 
-const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const listen = (server) => new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
 
 test("blocks wrangler's own /cdn-cgi/ routes in every spelling", () => {
   for (const path of [

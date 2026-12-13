@@ -141,25 +141,26 @@ function normalizeCountry(
 ): { country?: string; countryCode?: string } {
   const code = countryCode?.trim().toUpperCase();
   if (code === "SE" || code === "SWE" || code === "752") {
-    return { country: country?.trim() || "Sverige", countryCode: "SE" };
+    return { country: (country?.trim() ? country.trim() : "Sverige"), countryCode: "SE" };
   }
   if (code === "NO" || code === "NOR" || code === "578") {
-    return { country: country?.trim() || "Norge", countryCode: "NO" };
+    return { country: (country?.trim() ? country.trim() : "Norge"), countryCode: "NO" };
   }
   if (code === "DK" || code === "DNK" || code === "208") {
-    return { country: country?.trim() || "Danmark", countryCode: "DK" };
+    return { country: (country?.trim() ? country.trim() : "Danmark"), countryCode: "DK" };
   }
   const normalized = country?.trim().toLocaleLowerCase("sv-SE") ?? "";
   if (normalized === "sverige" || normalized === "sweden") {
-    return { country: country?.trim() || "Sverige", countryCode: "SE" };
+    return { country: (country?.trim() ? country.trim() : "Sverige"), countryCode: "SE" };
   }
   if (normalized === "norge" || normalized === "norway") {
-    return { country: country?.trim() || "Norge", countryCode: "NO" };
+    return { country: (country?.trim() ? country.trim() : "Norge"), countryCode: "NO" };
   }
   if (normalized === "danmark" || normalized === "denmark") {
-    return { country: country?.trim() || "Danmark", countryCode: "DK" };
+    return { country: (country?.trim() ? country.trim() : "Danmark"), countryCode: "DK" };
   }
-  return { country: country?.trim() || undefined, countryCode: code || undefined };
+  const trimmedCountry = country?.trim();
+  return { country: trimmedCountry === "" ? undefined : trimmedCountry, countryCode: code === undefined || code === "" ? undefined : code };
 }
 
 function normalizeScope(scope: string | undefined, title: string): string {
@@ -170,7 +171,8 @@ function normalizeScope(scope: string | undefined, title: string): string {
   const titleNormalized = title.toLocaleLowerCase("sv-SE");
   if (/(^|[^a-zåäö])heltid([^a-zåäö]|$)/u.test(titleNormalized)) return "Heltid";
   if (/(^|[^a-zåäö])deltid([^a-zåäö]|$)/u.test(titleNormalized)) return "Deltid/Extra";
-  return value || "Kontrollera annonsen";
+  if (value === undefined || value === "") return "Kontrollera annonsen";
+  return value;
 }
 
 function normalizeApplicationTime(value: string, month: string): string {

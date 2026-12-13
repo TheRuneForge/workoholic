@@ -339,7 +339,7 @@ async function fillMonthlyApplicationTarget(
         )
           .bind(applicationId)
           .first<{ automation_run_id: string | null; status: string }>();
-        if (!claim || claim.automation_run_id !== runId || claim.status !== "queued") {
+        if (claim?.automation_run_id !== runId || claim?.status !== "queued") {
           await releaseMonthlyApplicationSlot(env.DB, applicationId, reservationOwner);
           continue;
         }

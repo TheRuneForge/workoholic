@@ -10,8 +10,8 @@ const workflow = readFileSync(new URL("../.github/workflows/release-please.yml",
 // Run the workflow's actual shell block. Keep the extraction scoped to this
 // step and its indented run block so later steps cannot become part of the test.
 function validationScript() {
-  const step = workflow.match(/^      - name: Validate release pull request\s*\n((?:^ {8}[^\n]*\n|^\n)*)/m);
-  const run = step?.[1].match(/^        run: \|\n((?:^ {10}[^\n]*\n|^\n)+)/m);
+  const step = workflow.match(/^ {6}- name: Validate release pull request\s*\n((?:^ {8}[^\n]*\n|^\n)*)/m);
+  const run = step?.[1].match(/^ {8}run: \|\n((?:^ {10}[^\n]*\n|^\n)+)/m);
   assert.ok(run, "release workflow must contain the validation shell step");
   return run[1].replace(/^ {10}/gm, "");
 }

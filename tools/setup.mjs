@@ -123,7 +123,7 @@ function run(command, args, { input = "", env = process.env } = {}) {
   if (stopping) return new Promise(() => {});
   return new Promise((resolveRun) => {
     const child = spawn(command, args, { cwd: root, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
-    const closed = new Promise((resolveClosed) => child.once("close", resolveClosed));
+    const closed = new Promise((resolveClosed) => { child.once("close", resolveClosed); });
     active = { child, closed };
     let stdout = "";
     let stderr = "";
@@ -159,6 +159,8 @@ async function stopChildren() {
   clearTimeout(force);
 }
 
+const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g");
+
 // Wrangler reads the token from the environment; it is never put on a command line.
 async function wrangler(args, { input } = {}) {
   const result = await run("npm", ["exec", "--", "wrangler", ...args], {
@@ -166,7 +168,7 @@ async function wrangler(args, { input } = {}) {
     env: { ...process.env, CLOUDFLARE_API_TOKEN: token, ...(accountId && { CLOUDFLARE_ACCOUNT_ID: accountId }), CI: "1" },
   });
   if (result.status !== 0) {
-    const text = `${result.stdout}\n${result.stderr}`.replace(/\x1b\[[0-9;]*m/g, "");
+    const text = `${result.stdout}\n${result.stderr}`.replace(ANSI_ESCAPE_PATTERN, "");
     throw new Error(`wrangler ${args[0]} ${args[1] ?? ""} failed:\n${text.trim().split("\n").slice(-12).join("\n")}`);
   }
   return result.stdout;
@@ -227,12 +229,13 @@ async function main() {
 
   // Find the settings namespace first. Existing Workers Builds deployments
   // may have custom values (for example PUBLIC_HOST) that must survive rebuilds.
-  let kv;
-  for (let page = 1; !kv; page++) {
-    const namespaces = await api("GET", `/accounts/${account}/storage/kv/namespaces?per_page=100&page=${page}`);
-    kv = namespaces.find((item) => item.title === KV_TITLE);
-    if (namespaces.length < 100) break;
-  }
+  const kv = await (async () => {
+    for (let page = 1; ; page++) {
+      const namespaces = await api("GET", "/accounts/" + account + "/storage/kv/namespaces?per_page=100&page=" + page);
+      const found = namespaces.find((item) => item.title === KV_TITLE);
+      if (found || namespaces.length < 100) return found;
+    }
+  })();
   let savedSettings = {};
   if (workersBuild && kv) {
     const rawSettings = await kvText(`/accounts/${account}/storage/kv/namespaces/${kv.id}/values/settings`);
@@ -259,7 +262,7 @@ async function main() {
   const dbName = get("D1_DATABASE_NAME", savedSettings.D1_DATABASE_NAME || "workoholic");
   if (!/^[a-z0-9][a-z0-9_-]{0,62}$/i.test(dbName)) fail("D1_DATABASE_NAME may only contain letters, digits, _ and -.");
   const databases = await api("GET", `/accounts/${account}/d1/database?name=${encodeURIComponent(dbName)}`);
-  let database = databases.find((d) => d.name === dbName);
+  const existingDatabase = databases.find((d) => d.name === dbName);
   let r2Enabled = true;
   // Filtered by name, so the bucket is found however many others the account has.
   const buckets = await api("GET", `/accounts/${account}/r2/buckets?name_contains=${encodeURIComponent(BUCKET)}`).catch((error) => {
@@ -285,11 +288,11 @@ async function main() {
     if (hasKey) break;
   }
   // A new key cannot decrypt configuration saved under an earlier one.
-  const keyBlocked = !hasKey && Boolean(database) && !get("ALLOW_NEW_CONFIG_KEY");
+  const keyBlocked = !hasKey && Boolean(existingDatabase) && !get("ALLOW_NEW_CONFIG_KEY");
   const keyBlockedMessage = `D1 database "${dbName}" already exists but ${KEY_NAME} was not found in any Secrets Store. A new key could not decrypt settings saved earlier. Restore the old key, or set ALLOW_NEW_CONFIG_KEY=1 in setup.env if the database holds no saved settings.`;
 
   if (check) {
-    say(`Would ${database ? "reuse" : "create"} D1 database "${dbName}"`);
+    say("Would " + (existingDatabase ? "reuse" : "create") + " D1 database " + JSON.stringify(dbName));
     say(`Would ${kv ? "reuse" : "create"} KV namespace "${KV_TITLE}" and store the render settings in it`);
     say(r2Enabled ? `Would ${hasBucket ? "reuse" : "create"} R2 bucket "${BUCKET}"` : "✘ R2 is not enabled yet: enable it in the dashboard (R2) before the real run");
     say(`Would ${store ? "reuse" : "create"} a Secrets Store${hasKey ? "" : ` and add ${KEY_NAME}`}`);
@@ -302,10 +305,8 @@ async function main() {
   if (keyBlocked) fail(keyBlockedMessage);
 
   // 2. Resources
-  if (!database) {
-    database = await api("POST", `/accounts/${account}/d1/database`, { name: dbName });
-    say(`✔ Created D1 database "${dbName}"`);
-  } else say(`✔ D1 database "${dbName}" exists`);
+  const database = existingDatabase ?? await api("POST", "/accounts/" + account + "/d1/database", { name: dbName });
+  say("D1 database " + dbName + (existingDatabase ? " exists" : " created"));
   if (!hasBucket) {
     await api("POST", `/accounts/${account}/r2/buckets`, { name: BUCKET });
     say(`✔ Created R2 bucket "${BUCKET}"`);
@@ -314,10 +315,8 @@ async function main() {
     store = await api("POST", `/accounts/${account}/secrets_store/stores`, { name: "default_secrets_store" });
     say("✔ Created Secrets Store");
   } else say("✔ Secrets Store exists");
-  if (!kv) {
-    kv = await api("POST", `/accounts/${account}/storage/kv/namespaces`, { title: KV_TITLE });
-    say(`✔ Created KV namespace "${KV_TITLE}"`);
-  } else say(`✔ KV namespace "${KV_TITLE}" exists`);
+  const resolvedKv = kv ?? await api("POST", "/accounts/" + account + "/storage/kv/namespaces", { title: KV_TITLE });
+  say("KV namespace " + KV_TITLE + (kv ? " exists" : " created"));
 
   if (!hasKey) {
     // Never replaced afterwards: the configuration in D1 is encrypted with it.
@@ -333,27 +332,26 @@ async function main() {
   } else say(`✔ ${KEY_NAME} exists (left untouched)`);
 
   // 3. Render
-  let workersDev = Boolean(host && host.endsWith(".workers.dev"));
-  if (!host) {
+  const deploymentHost = host || await (async () => {
     // Only a confirmed missing subdomain (code 10007) counts as missing configuration.
-    const { subdomain } = await api("GET", `/accounts/${account}/workers/subdomain`).catch((error) => {
+    const { subdomain } = await api("GET", "/accounts/" + account + "/workers/subdomain").catch((error) => {
       if (!String(error).includes("10007")) throw error;
       return {};
     });
     if (!subdomain) fail("PUBLIC_HOST is not set and the account has no workers.dev subdomain. Set PUBLIC_HOST as a build variable, or enable workers.dev under Workers & Pages.");
-    host = `${WORKER}.${subdomain}.workers.dev`;
-    workersDev = true;
-  }
+    return WORKER + "." + subdomain + ".workers.dev";
+  })();
+  const workersDev = deploymentHost.endsWith(".workers.dev");
   // Cloudflare Access: reuse what is saved, otherwise create the application for
   // this host. Without it the Worker stays locked and the wizard stays closed.
   let accessTeam = auth === "access" ? get("CF_ACCESS_TEAM_DOMAIN", savedSettings.CF_ACCESS_TEAM_DOMAIN || "") : "";
   let accessAud = auth === "access" ? get("CF_ACCESS_AUD", savedSettings.CF_ACCESS_AUD || "") : "";
   if (auth === "access" && workersBuild && (!accessTeam || !accessAud)) {
-    const access = await provisionAccess(account, host, get("ADMIN_EMAIL"), accessTeam);
+    const access = await provisionAccess(account, deploymentHost, get("ADMIN_EMAIL"), accessTeam);
     if (access.aud) {
       accessTeam = access.team;
       accessAud = access.aud;
-      say(`✔ Cloudflare Access application for ${host} is ready`);
+      say(`✔ Cloudflare Access application for ${deploymentHost} is ready`);
     } else {
       say(`→ Cloudflare Access is not set up yet: ${access.reason} The app stays locked and the setup wizard stays closed until a later build succeeds.`);
     }
@@ -363,7 +361,7 @@ async function main() {
   // The renderer only needs the settings, not the token or anything else.
   const renderEnv = {
     PATH: process.env.PATH,
-    PUBLIC_HOST: host,
+    PUBLIC_HOST: deploymentHost,
     AUTH: auth,
     CF_ACCESS_TEAM_DOMAIN: accessTeam,
     CF_ACCESS_AUD: accessAud,
@@ -400,8 +398,8 @@ async function main() {
       "THEME_COOKIE_DOMAIN",
     ].map((name) => [name, renderEnv[name]]),
   );
-  if (!/^[0-9a-f]{32}$/.test(kv.id)) fail("Unexpected KV namespace ID.");
-  await api("PUT", `/accounts/${account}/storage/kv/namespaces/${kv.id}/values/settings`, buildVariables);
+  if (!/^[0-9a-f]{32}$/.test(resolvedKv.id)) fail("Unexpected KV namespace ID.");
+  await api("PUT", `/accounts/${account}/storage/kv/namespaces/${resolvedKv.id}/values/settings`, buildVariables);
   say(`✔ Stored the render settings in KV ("${KV_TITLE}", key "settings")`);
 
   // In a Workers Builds build the rendered copy replaces the checkout, which is
@@ -443,7 +441,7 @@ async function main() {
     const existing = JSON.parse((await wrangler(["secret", "list", "--format", "json", ...cwd])) || "[]").map((s) => s.name);
     if (auth === "password") {
       if (!existing.includes("ADMIN_PASSWORD")) {
-        const kvPasswordPath = `/accounts/${account}/storage/kv/namespaces/${kv.id}/values/first-login`;
+        const kvPasswordPath = `/accounts/${account}/storage/kv/namespaces/${resolvedKv.id}/values/first-login`;
         let password = await kvText(kvPasswordPath);
         let localGeneratedPassword = "";
 
@@ -476,7 +474,7 @@ async function main() {
               break;
             }
             password = await kvText(kvPasswordPath);
-            if (!password) await new Promise((resolveWait) => setTimeout(resolveWait, 1000));
+            if (!password) await new Promise((resolveWait) => { setTimeout(resolveWait, 1000); });
           }
           if (!password) {
             throw new Error("Timed out waiting for the first-login password to be published in KV");
