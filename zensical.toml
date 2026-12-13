@@ -1,0 +1,44 @@
+[project]
+site_name = "Workoholic"
+site_description = "Applies for jobs on your behalf at StudentConsulting, at most ten per calendar month."
+repo_url = "https://github.com/TheRuneForge/workoholic"
+exclude_docs = """
+agents/
+sv/
+"""
+nav = [
+  { "Home" = "index.md" },
+  { "Run your own copy" = "run-your-own-copy.md" },
+  { "Develop" = "develop.md" },
+  { "Set up on Cloudflare" = "set-up-on-cloudflare.md" },
+  { "How the repository is organised" = "how-the-repository-is-organised.md" },
+  { "Continuous integration" = "continuous-integration.md" },
+  { "Svenska: Start" = "svenska/index.md" },
+  { "Svenska: Kör en egen kopia" = "svenska/kor-en-egen-kopia.md" },
+  { "Svenska: Utveckla" = "svenska/utveckla.md" },
+  { "Svenska: Sätt upp på Cloudflare" = "svenska/satt-upp-pa-cloudflare.md" },
+  { "Svenska: Så är repot uppbyggt" = "svenska/sa-ar-repot-uppbyggt.md" },
+  { "Svenska: Kontinuerlig integration" = "svenska/kontinuerlig-integration.md" },
+]
+
+[project.theme]
+language = "en"
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"

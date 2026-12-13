@@ -392,6 +392,4 @@ statusline.sh
 
 # Test reports
 junit.xml
-
-# Isolated documentation tooling
 .venv-docs/
