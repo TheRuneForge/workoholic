@@ -2,7 +2,7 @@
 
 Söker jobb åt dig hos StudentConsulting, högst tio per kalendermånad, och samlar dem i en textfil. Appen är en Cloudflare Worker med D1, R2, Workflows och Browser Rendering, och är uppdelad i en npm-arbetsyta: `apps/web`, `packages/core` och `packages/studentconsulting`.
 
-Alla miljöspecifika inställningar är platshållare av typen `__NAMN__`. Vid Cloudflare Workers Builds hämtar deploy-steget resurs-ID:n och övriga inställningar via Workerns Build-token, återställer sparade inställningar från KV och fyller i `wrangler.jsonc` före driftsättningen. Vid lokal Wrangler-driftsättning använder du en egen, git-ignorerad värdefil. Din inloggning hos StudentConsulting och övriga hemligheter fyller du i i appen, där de lagras krypterade.
+Alla miljöspecifika inställningar är platshållare av typen `__NAMN__`. Vid Cloudflare Workers Builds hämtar deploy-steget resurs-ID:n och övriga inställningar via Workerns Build-token, återställer sparade inställningar från KV och fyller i `wrangler.jsonc` före driftsättningen. Vid lokal Wrangler-driftsättning använder du en egen, git-ignorerad värdefil. Lägg in din StudentConsulting-inloggning och andra driftsättningshemligheter i den git-ignorerade filen `secrets.env` och skicka dem till Workern med `npm run secrets:push`; Cloudflare lagrar dem som Worker-hemligheter.
 
 ## Kör en egen kopia
 
@@ -32,12 +32,12 @@ Värdena i `cloudflare.example.env` används vid lokal Wrangler-driftsättning. 
 
 | Namn | Värde |
 |---|---|
-| `PUBLIC_HOST` | Värdnamnet som appen körs på, till exempel `app.example.com`. Domänen måste finnas i ditt Cloudflare-konto. |
+| `PUBLIC_HOST` | Värdnamnet som appen körs på, till exempel `app.example.com`. Domänen måste finnas i ditt Cloudflare-konto. Vid byte på en befintlig installation krävs också en Cloudflare Access-applikation för den nya värden och dess AUD-tagg i `CF_ACCESS_AUD`; setup återanvänder den sparade målgruppen och skapar inte automatiskt en ersättare. |
 | `CF_ACCESS_TEAM_DOMAIN` | Din teamdomän i Cloudflare Access, `your-team.cloudflareaccess.com`. |
 | `CF_ACCESS_AUD` | AUD-taggen (Application Audience) för Access-applikationen framför appen. Ligger den egna domänen, produktionens `workers.dev`-adress och Previews bakom olika Access-applikationer, lista alla taggar, åtskilda med kommatecken utan mellanslag (högst tio). Utan den kan ingen logga in, så `tools/deploy.sh` vägrar driftsätta så länge den är tom. |
 | `D1_DATABASE_NAME`, `D1_DATABASE_ID` | Namn och ID för din D1-databas. |
 | `SECRETS_STORE_ID` | ID för din Secrets Store, som håller nyckeln som krypterar de sparade inställningarna. |
-| `CONFIG_NAMESPACE` | Ett namn som blandas in i den krypteringen. Välj det en gång och byt det aldrig. |
+| `CONFIG_NAMESPACE` | Ett namn som blandas in i nyckelhärledningen för krypteringen. Välj det före första driftsättningen och behåll det oförändrat under hela installationens livstid; ett senare byte gör befintliga krypterade D1-inställningar oläsbara. |
 | `THEME_KEY_PREFIX` | Namnet som temainställningen sparas under i webbläsaren, till exempel `workoholic`. |
 | `THEME_COOKIE_DOMAIN` | Valfritt. En överordnad domän att dela temainställningen med dina andra sajter på. |
 | `SITE_FAMILY` | Namnet som visas för standardtemat. |
@@ -88,7 +88,7 @@ Kör det sista kommandot igen när du vill driftsätta en nyare version. `tools/
 
 ### Cloudflare Workers Builds
 
-Skapa en Worker med namnet `workoholic` från ditt repo i Cloudflares kontrollpanel (Workers & Pages → Create → Import a repository). Använd följande kommandon under Settings → Builds:
+Aktivera R2 en gång i Cloudflare-dashboarden innan du skapar Workern; API:t kan inte aktivera R2 för kontot. Skapa sedan en Worker med namnet `workoholic` från ditt repo i Cloudflares kontrollpanel (Workers & Pages → Create → Import a repository). Använd följande kommandon under Settings → Builds:
 
 ```sh
 Build command: npm ci --legacy-peer-deps
@@ -99,7 +99,7 @@ Workers Builds har två separata faser. Build command installerar bara de låsta
 
 Om ingen egen `PUBLIC_HOST` har konfigurerats använder installationen kontots workers.dev-adress. Inloggning sker via Cloudflare Access och driftsättningen skapar själv Access-applikationen för adressen: den läser teamdomänen, hittar eller skapar applikationen och sparar dess AUD-tagg bland de övriga sparade inställningarna. Policyn släpper in kontots medlemmar, eller adressen i byggvariabeln `ADMIN_EMAIL` om du anger den. En applikation som redan finns för adressen lämnas orörd. En installation som tidigare sparats med `AUTH=password` behåller lösenordsinloggning.
 
-Inga variabelvärden behöver anges för standardinstallationen. Sparade inställningar läses från KV vid varje nytt bygge och skrivs inte över av standardvärden. Vill du anpassa installationen kan du ange `PUBLIC_HOST`, `D1_DATABASE_NAME`, `CONFIG_NAMESPACE`, `SITE_FAMILY`, `THEME_KEY_PREFIX` eller `THEME_COOKIE_DOMAIN` som Workers Build variables. De värdena får företräde framför sparade inställningar. `D1_DATABASE_ID` och `SECRETS_STORE_ID` hämtas automatiskt och ska inte anges manuellt.
+Inga variabelvärden behöver anges för standardinstallationen. Sparade inställningar läses från KV vid varje nytt bygge och skrivs inte över av standardvärden. Vill du anpassa installationen kan du ange `PUBLIC_HOST`, `D1_DATABASE_NAME`, `SITE_FAMILY`, `THEME_KEY_PREFIX` eller `THEME_COOKIE_DOMAIN` som Workers Build variables. De värdena får företräde framför sparade inställningar. `CONFIG_NAMESPACE` får bara anges före den första driftsättningen; lägg inte till den som Build variable och ändra den inte när installationen väl har sparat krypterade inställningar. `D1_DATABASE_ID` och `SECRETS_STORE_ID` hämtas automatiskt och ska inte anges manuellt.
 
 Build-token måste ha behörighet för resurserna som konfigurationen hanterar. Cloudflares automatiskt skapade token har normalt Workers Scripts, KV, R2 och Routes, men saknar D1 och Secrets Store. Lägg till **D1: Edit**, **Secrets Store: Edit**, **Access: Apps and Policies: Edit** och **Access: Organizations, Identity Providers, and Groups: Read** på just den token som valts under Settings → Builds → API token. Utan Access-behörigheterna lyckas bygget ändå, men appen förblir låst och installationsguiden stängd tills ett senare bygge kan skapa Access-applikationen. Lägg även till **Account Settings: Read** om policyn ska byggas från kontots medlemmar i stället för `ADMIN_EMAIL`.
 
@@ -117,15 +117,7 @@ npm test
 npm run typecheck
 ```
 
-Kör en egen kopia:
-
-```sh
-cp cloudflare.example.env mina-värden.env
-node tools/render.mjs mina-värden.env build
-(cd build && npm exec -- wrangler dev)
-```
-
-Hemligheter, till exempel `ADMIN_PASSWORD` och `SMTP_PASSWORD`, läggs inte i värdefilen. Databasen skapas av filerna i `migrations/`. Inloggning sker via Cloudflare Access.
+För en lokal, isolerad Wrangler-miljö med lösenordsinloggning och lokala D1-migreringar, följ [Utveckla](../svenska/utveckla.md). Den kräver varken Cloudflare Access eller fjärrresurser.
 
 ## Sätt upp på Cloudflare
 
@@ -143,13 +135,13 @@ Du behöver bara en tillfällig token och ditt domännamn. Resten skapas, fylls 
    ```
 
 4. Ett genererat inloggningslösenord hamnar i `.setup-secrets` (bara ägaren kan läsa filen). Spara det och radera filen. KV har också en tillfällig kopia (namnrymd `workoholic-config`, nyckel `first-login`); radera den nyckeln också när alla setup-körningar är klara. Saknas filen efter en avbruten körning ligger lösenordet i den KV-nyckeln.
-5. Koppla repot under Workers & Pages → workoholic → Settings → Builds och kör `npm run setup:cloudflare` igen (tokenet behövs fortfarande). Skriptet sätter då build- och deploy-kommandon själv. Inställningarna (inga hemligheter) lagras i en KV-namnrymd, `workoholic-config`, och bygget läser dem därifrån, så inga build-variabler behövs. Saknas behörigheten **Workers CI: Edit** skriver skriptet i stället ut de två kommandona som ska fyllas i för hand. Kan bygget inte läsa KV finns en reserv med build-variabler i samma utskrift. **Radera den tillfälliga token** i dashboarden först när detta steg är klart.
+5. Koppla repot under Workers & Pages → workoholic → Settings → Builds och kör `npm run setup:cloudflare` igen (tokenet behövs fortfarande). Skriptet sätter då build- och deploy-kommandon själv. Inställningarna (inga hemligheter) lagras i en KV-namnrymd, `workoholic-config`, och bygget läser dem därifrån, så inga build-variabler behövs. Saknas behörigheten **Workers CI: Edit** skriver skriptet i stället ut de två kommandona som ska fyllas i för hand. Kan bygget inte läsa eller skriva KV måste den valda Build-token få **Workers KV Storage: Edit** och setup köras igen; byggvariabler kringgår inte kravet på KV-åtkomst. **Radera den tillfälliga token** i dashboarden först när detta steg är klart.
 
 Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypteringsnyckeln `WORKOHOLIC_CONFIG_KEY` ersätts aldrig.
 
 **Efteråt**
 - **Köra om setup:** för första uppsättningen och för att ändra inställningar, till exempel att byta inloggning till Cloudflare Access (`AUTH=access` plus `CF_ACCESS_TEAM_DOMAIN` och `CF_ACCESS_AUD` i `setup.env`). En omkörning behöver en token med setup-behörigheterna (D1, R2, Workers Scripts, Workers KV, Secrets Store och Workers CI). Har du raderat den första, skapa en ny med länken i steg 2. Bara en körning åt gången tillåts per kopia av repot (`.setup-lock`). Körs skriptet från flera kopior, samordna körningarna själv, annars kan två lösenord genereras och bara det sista fungerar.
-- **Kodändringar och nya migreringar** på en körande installation går via Workers Builds. Om bygget stoppar vid migreringssteget kan Workers Builds standardtoken sakna D1-åtkomst. Välj då en egen token med D1: Edit, Workers Scripts: Edit och Workers KV Storage: Read (bygget läser inställningarna från KV) under Settings → Builds → API token.
+- **Kodändringar och nya migreringar** på en körande installation går via Workers Builds. Om bygget stoppar vid migreringssteget kan Workers Builds standardtoken sakna D1-åtkomst. Välj då en egen token med D1: Edit, Workers Scripts: Edit, Workers KV Storage: Edit och Secrets Store: Edit under Settings → Builds → API token. Bygget både läser och skriver inställningarna i KV och behöver åtkomst till Secrets Store för krypteringsnyckeln.
 - **Fler hemligheter**, till exempel `STUDENTCONSULTING_EMAIL` och `STUDENTCONSULTING_PASSWORD`, läggs i filen `secrets.env` (rader av typen `NAMN=värde`, ligger i git-ignore) och skickas med `npm run secrets:push`. Bara namnen skrivs ut. Det räcker med en token med Workers Scripts: Edit som `CLOUDFLARE_API_TOKEN` i `setup.env`.
 - **Krav:** Node 22.12 eller nyare (Node läser in `setup.env` med `--env-file-if-exists`) samt macOS, Linux eller WSL. Skripten fungerar inte direkt på Windows.
 
@@ -167,9 +159,9 @@ Skriptet kan köras om utan risk: befintliga resurser återanvänds, och krypter
 
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
-| `ci.yml` | pull requests | Installerar beroenden, kör tester och typkontroll, torrkör driftsättning och kontrollerar adresser |
-| `docs.yml` | dokumentations-PR:ar, `main` | Bygger dokumentationen med Zensical i en separat Python-miljö och publicerar den på GitHub Pages från `main` |
+| `ci.yml` | Pull requests mot `dev` eller `main`, eller manuell körning | Installerar beroenden, kör tester och typkontroll, torrkör driftsättningen och kontrollerar adresser. |
+| `docs.yml` | Pull requests mot `main`, pushar till `main` eller manuell körning | Bygger dokumentationen med Zensical och publicerar den på GitHub Pages vid körningar som inte är pull requests på `main`. |
 
-Åtgärderna är fästa vid commit-SHA. PR:ar mergas med ägarens godkännande och squash; repot använder ingen merge-kö.
+Workflow-åtgärdernas versioner och upplösta SHA-värden finns i `.github/workflows/actions.lock`. Pull requests kräver ägarens godkännande och mergas med squash. Repot använder ingen merge-kö.
 
 English: see [README.md](../../README.md).

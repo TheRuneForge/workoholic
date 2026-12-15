@@ -8,7 +8,7 @@ This page is for coding agents and maintainers. Read it before you change a runn
 - System toolchains come from Ubuntu APT. Zensical is the one documented exception: its exact dependency set is pinned in `requirements-docs.txt` and installed from PyPI into the ignored repository-local `.venv-docs/`. It is used only for documentation and is separate from application dependencies. Do not use `setup-node`, `setup-python`, `dtolnay/rust-toolchain` or similar actions, `pip`, `pipx` or a downloaded binary for them.
 - An installed package is pinned to the **major.minor** version Ubuntu 26.04 ships, written as a version glob in the `apt-get install` command: `'nodejs=22.22.*'`. The patch part and the Ubuntu revision float, so a security or bug-fix update from `resolute-updates` or `resolute-security` is taken on the next job or image build. A new major or minor version is not taken until someone changes the pin.
 - `--allow-downgrades` is in the command because the runner image can already hold a different version of a pinned package, and the pin has to win. `-o Acquire::Retries=3` makes apt retry a download that fails. `echo /usr/bin >> "$GITHUB_PATH"` makes the installed programs come before the toolchains the runner image ships itself.
-- Code and scripts must run on what the pins give: Node.js 22 and npm 9. Zensical 0.1.6 builds the documentation from the repository-local Python environment.
+- Code and scripts must run on what the pins give: Node.js 22 and npm 9, and Zensical as pinned in `requirements-docs.txt` for the documentation.
 
 ## What the pins are
 
@@ -19,12 +19,12 @@ This page is for coding agents and maintainers. Read it before you change a runn
 | `python3` | `3.14.*` | `docs.yml` |
 | `python3-venv` | `3.14.*` | `docs.yml` |
 
-The Ubuntu APT pins cover Python and system toolchains. Zensical 0.1.6 and every resolved Python dependency are pinned in `requirements-docs.txt`; no MkDocs packages are installed from APT.
+The versions were read from the Ubuntu archive index (`dists/resolute`) on 2026-12-01: `nodejs` 22.22.1, `npm` 9.2.0. Zensical comes from PyPI.
 
 ## What is not installed from APT
 
 - The project's own libraries come from `package-lock.json` through `npm ci`. They are the application's dependencies, not tools.
-- GitHub Actions use readable version tags in workflow files and are pinned to verified commit SHAs by `.github/workflows/actions.lock`, including transitive action dependencies. Regenerate the lockfile with `gh actions-lock` whenever an action reference changes; do not edit it by hand. The security scans run as locked actions or a digest-pinned container image (Semgrep as a digest-pinned image, Trivy through its action), because the Ubuntu archive does not carry them. Nothing is installed on the runner for them by hand.
+- GitHub Actions use readable version tags in workflow files and are pinned to verified commit SHAs by `.github/workflows/actions.lock`, including transitive action dependencies. Regenerate the lockfile with `gh actions-lock` whenever an action reference changes; do not edit it by hand. This repository has no Semgrep or Trivy workflow; do not describe or rely on those scans unless a workflow is added.
 - There is no workflow linter in CI: actionlint is not in the Ubuntu archive, so it is not used.
 
 ## Who keeps versions current
