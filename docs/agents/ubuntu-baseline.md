@@ -15,7 +15,7 @@ This page is for coding agents and maintainers. Read it before you change a runn
 | Package | Pin | Installed by |
 |---|---|---|
 | `nodejs` | `22.22.*` | `ci.yml`, `docs.yml`, the Dockerfile |
-| `npm` | `9.2.*` | `ci.yml`, `docs.yml`, the Dockerfile |
+| `npm` | `9.2.*` | `ci.yml`, the Dockerfile |
 | `python3` | `3.14.*` | `docs.yml` |
 | `python3-venv` | `3.14.*` | `docs.yml` |
 
@@ -24,7 +24,7 @@ The versions were read from the Ubuntu archive index (`dists/resolute`) on 2026-
 ## What is not installed from APT
 
 - The project's own libraries come from `package-lock.json` through `npm ci`. They are the application's dependencies, not tools.
-- GitHub Actions use readable version tags in workflow files and are pinned to verified commit SHAs by `.github/workflows/actions.lock`, including transitive action dependencies. Regenerate the lockfile with `gh actions-lock` whenever an action reference changes; do not edit it by hand. The security scans run as locked actions or a digest-pinned container image (Semgrep as a digest-pinned image, Trivy through its action), because the Ubuntu archive does not carry them. Nothing is installed on the runner for them by hand.
+- GitHub Actions use readable version tags in workflow files and are pinned to verified commit SHAs by `.github/workflows/actions.lock`, including transitive action dependencies. Regenerate the lockfile with `gh actions-lock` whenever an action reference changes; do not edit it by hand. This repository has no Semgrep or Trivy workflow; do not describe or rely on those scans unless a workflow is added.
 - There is no workflow linter in CI: actionlint is not in the Ubuntu archive, so it is not used.
 
 ## Who keeps versions current

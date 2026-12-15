@@ -26,19 +26,19 @@ The values in `cloudflare.example.env` are used for local Wrangler deployments. 
 
 | Name | Value |
 |---|---|
-| `PUBLIC_HOST` | The host name the app is served on, for example `app.example.com`. The domain must be in your Cloudflare account. |
+| `PUBLIC_HOST` | The host name the app is served on, for example `app.example.com`. The domain must be in your Cloudflare account. For an existing installation, changing it also requires a Cloudflare Access application for the new host and its AUD tag in `CF_ACCESS_AUD`; setup reuses the saved audience and does not provision a replacement automatically. |
 | `CF_ACCESS_TEAM_DOMAIN` | Your Cloudflare Access team domain, `your-team.cloudflareaccess.com`. |
 | `CF_ACCESS_AUD` | The Application Audience (AUD) tag of the Access application in front of the app. When the custom domain, the production `workers.dev` address and the Previews sit behind different Access applications, list every tag, separated by commas without spaces (at most ten). Without it nobody can sign in, so `tools/deploy.sh` refuses to deploy while it is empty. |
 | `D1_DATABASE_NAME`, `D1_DATABASE_ID` | Name and ID of your D1 database. |
 | `SECRETS_STORE_ID` | ID of your Secrets Store, which holds the key that encrypts the stored settings. |
-| `CONFIG_NAMESPACE` | A name that is mixed into that encryption. Choose it once and never change it. |
+| `CONFIG_NAMESPACE` | A name mixed into the encryption key derivation. Choose it before the first deploy and keep it unchanged for the lifetime of that installation. Changing it later makes existing encrypted D1 settings unreadable. |
 | `THEME_KEY_PREFIX` | Name used for the theme setting in the browser, for example `workoholic`. |
 | `THEME_COOKIE_DOMAIN` | Optional. A parent domain to share the theme setting with your other sites. |
 | `SITE_FAMILY` | Name shown for the default theme. |
 
 The commands below need Node.js. Install the project dependencies once with `npm ci --legacy-peer-deps`; this also installs Wrangler. Each step can also be done in the Cloudflare dashboard.
 
-Do this once, before the first deploy. The first and the third command print the IDs for the table above; an account has one Secrets Store, so if you already have one, use its ID from `npm exec -- wrangler secrets-store store list --remote` instead of creating it:
+Enable R2 once in the Cloudflare dashboard before creating the bucket; the API cannot enable R2 for an account. Do this before the first deploy. The first and the third command print the IDs for the table above; an account has one Secrets Store, so if you already have one, use its ID from `npm exec -- wrangler secrets-store store list --remote` instead of creating it:
 
 ```sh
 npm exec -- wrangler d1 create workoholic
@@ -82,7 +82,7 @@ Run the last command again whenever you want to deploy a newer version. `tools/d
 
 ### Cloudflare Workers Builds
 
-In the Cloudflare dashboard, create a Worker named `workoholic` from your repository (Workers & Pages → Create → Import a repository). Under Settings → Builds, use:
+Before creating the Worker, enable R2 once in the Cloudflare dashboard; the API cannot enable R2 for the account. Then create a Worker named `workoholic` from your repository (Workers & Pages → Create → Import a repository). Under Settings → Builds, use:
 
 ```sh
 Build command: npm ci --legacy-peer-deps
@@ -93,7 +93,7 @@ Workers Builds has two separate phases. The Build command only installs the lock
 
 If no custom `PUBLIC_HOST` is configured, setup uses the account's workers.dev address. Sign-in goes through Cloudflare Access, and the deploy step creates the Access application for that address itself: it reads the team domain, finds or creates the application and stores its AUD tag with the other saved settings. The policy lets in the account's members, or the address in the `ADMIN_EMAIL` build variable if you set it. An application that already exists for the address is left as it is. An installation saved earlier with `AUTH=password` keeps password login.
 
-No variable values are needed for the default setup. Saved settings are read from KV on every build and are not overwritten by defaults. To customize an installation, set `PUBLIC_HOST`, `D1_DATABASE_NAME`, `CONFIG_NAMESPACE`, `SITE_FAMILY`, `THEME_KEY_PREFIX` or `THEME_COOKIE_DOMAIN` as Workers Build variables. These values override saved settings. `D1_DATABASE_ID` and `SECRETS_STORE_ID` are discovered automatically and should not be entered manually.
+No variable values are needed for the default setup. Saved settings are read from KV on every build and are not overwritten by defaults. To customize an installation, set `PUBLIC_HOST`, `D1_DATABASE_NAME`, `SITE_FAMILY`, `THEME_KEY_PREFIX` or `THEME_COOKIE_DOMAIN` as Workers Build variables. These values override saved settings. `CONFIG_NAMESPACE` may be supplied only before the first deploy; do not add it as a Build variable or change it after the installation has stored encrypted settings. `D1_DATABASE_ID` and `SECRETS_STORE_ID` are discovered automatically and should not be entered manually.
 
 The Build token must have access to the resources managed by this configuration. Cloudflare's automatically generated token normally includes Workers Scripts, KV, R2 and Routes, but not D1 or Secrets Store. Add **D1: Edit**, **Secrets Store: Edit**, **Access: Apps and Policies: Edit** and **Access: Organizations, Identity Providers, and Groups: Read** to the token selected under Settings → Builds → API token. Without the Access permissions the build still succeeds, but the app stays locked and the setup wizard stays closed until a later build can create the Access application. Add **Account Settings: Read** as well if the policy should be built from the account's members instead of `ADMIN_EMAIL`.
 

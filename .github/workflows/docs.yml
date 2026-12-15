@@ -34,9 +34,9 @@ jobs:
             'python3.14-venv=3.14.*'
           echo /usr/bin >> "$GITHUB_PATH"
       - run: |
-          python3 -m venv "$RUNNER_TEMP/docs-venv"
-          "$RUNNER_TEMP/docs-venv/bin/pip" install --no-deps -r requirements-docs.txt
-      - run: '"$RUNNER_TEMP/docs-venv/bin/zensical" build --clean --strict'
+          python3 -m venv .venv-docs
+          .venv-docs/bin/pip install --no-deps -r requirements-docs.txt
+      - run: .venv-docs/bin/zensical build --clean --strict
       - uses: actions/upload-pages-artifact@v5.0.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

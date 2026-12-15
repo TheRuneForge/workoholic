@@ -26,19 +26,19 @@ Värdena i `cloudflare.example.env` används vid lokal Wrangler-driftsättning. 
 
 | Namn | Värde |
 |---|---|
-| `PUBLIC_HOST` | Värdnamnet som appen körs på, till exempel `app.example.com`. Domänen måste finnas i ditt Cloudflare-konto. |
+| `PUBLIC_HOST` | Värdnamnet som appen körs på, till exempel `app.example.com`. Domänen måste finnas i ditt Cloudflare-konto. Vid byte på en befintlig installation krävs också en Cloudflare Access-applikation för den nya värden och dess AUD-tagg i `CF_ACCESS_AUD`; setup återanvänder den sparade målgruppen och skapar inte automatiskt en ersättare. |
 | `CF_ACCESS_TEAM_DOMAIN` | Din teamdomän i Cloudflare Access, `your-team.cloudflareaccess.com`. |
 | `CF_ACCESS_AUD` | AUD-taggen (Application Audience) för Access-applikationen framför appen. Ligger den egna domänen, produktionens `workers.dev`-adress och Previews bakom olika Access-applikationer, lista alla taggar, åtskilda med kommatecken utan mellanslag (högst tio). Utan den kan ingen logga in, så `tools/deploy.sh` vägrar driftsätta så länge den är tom. |
 | `D1_DATABASE_NAME`, `D1_DATABASE_ID` | Namn och ID för din D1-databas. |
 | `SECRETS_STORE_ID` | ID för din Secrets Store, som håller nyckeln som krypterar de sparade inställningarna. |
-| `CONFIG_NAMESPACE` | Ett namn som blandas in i den krypteringen. Välj det en gång och byt det aldrig. |
+| `CONFIG_NAMESPACE` | Ett namn som blandas in i nyckelhärledningen för krypteringen. Välj det före första driftsättningen och behåll det oförändrat under hela installationens livstid. Ett senare byte gör befintliga krypterade D1-inställningar oläsbara. |
 | `THEME_KEY_PREFIX` | Namnet som temainställningen sparas under i webbläsaren, till exempel `workoholic`. |
 | `THEME_COOKIE_DOMAIN` | Valfritt. En överordnad domän att dela temainställningen med dina andra sajter på. |
 | `SITE_FAMILY` | Namnet som visas för standardtemat. |
 
 Kommandona nedan kräver Node.js. Installera projektets beroenden en gång med `npm ci --legacy-peer-deps`; det installerar även Wrangler. Varje steg går också att göra i Cloudflares kontrollpanel.
 
-Gör detta en gång, före första driftsättningen. Det första och det tredje kommandot skriver ut ID:n till tabellen ovan; ett konto har en enda Secrets Store, så om du redan har en använder du dess ID från `npm exec -- wrangler secrets-store store list --remote` i stället för att skapa en:
+Aktivera R2 en gång i Cloudflare-dashboarden innan du skapar bucketen; API:t kan inte aktivera R2 för kontot. Gör detta före den första driftsättningen. Det första och det tredje kommandot skriver ut ID:n till tabellen ovan; ett konto har en enda Secrets Store, så om du redan har en använder du dess ID från `npm exec -- wrangler secrets-store store list --remote` i stället för att skapa en:
 
 ```sh
 npm exec -- wrangler d1 create workoholic
@@ -82,7 +82,7 @@ Kör det sista kommandot igen när du vill driftsätta en nyare version. `tools/
 
 ### Cloudflare Workers Builds
 
-Skapa en Worker med namnet `workoholic` från ditt repo i Cloudflares kontrollpanel (Workers & Pages → Create → Import a repository). Använd följande kommandon under Settings → Builds:
+Aktivera R2 en gång i Cloudflare-dashboarden innan du skapar Workern; API:t kan inte aktivera R2 för kontot. Skapa sedan en Worker med namnet `workoholic` från ditt repo i Cloudflares kontrollpanel (Workers & Pages → Create → Import a repository). Använd följande kommandon under Settings → Builds:
 
 ```sh
 Build command: npm ci --legacy-peer-deps
@@ -93,7 +93,7 @@ Workers Builds har två separata faser. Build command installerar bara de låsta
 
 Om ingen egen `PUBLIC_HOST` har konfigurerats använder installationen kontots workers.dev-adress. Inloggning sker via Cloudflare Access och driftsättningen skapar själv Access-applikationen för adressen: den läser teamdomänen, hittar eller skapar applikationen och sparar dess AUD-tagg bland de övriga sparade inställningarna. Policyn släpper in kontots medlemmar, eller adressen i byggvariabeln `ADMIN_EMAIL` om du anger den. En applikation som redan finns för adressen lämnas orörd. En installation som tidigare sparats med `AUTH=password` behåller lösenordsinloggning.
 
-Inga variabelvärden behöver anges för standardinstallationen. Sparade inställningar läses från KV vid varje nytt bygge och skrivs inte över av standardvärden. Vill du anpassa installationen kan du ange `PUBLIC_HOST`, `D1_DATABASE_NAME`, `CONFIG_NAMESPACE`, `SITE_FAMILY`, `THEME_KEY_PREFIX` eller `THEME_COOKIE_DOMAIN` som Workers Build variables. De värdena får företräde framför sparade inställningar. `D1_DATABASE_ID` och `SECRETS_STORE_ID` hämtas automatiskt och ska inte anges manuellt.
+Inga variabelvärden behöver anges för standardinstallationen. Sparade inställningar läses från KV vid varje nytt bygge och skrivs inte över av standardvärden. Vill du anpassa installationen kan du ange `PUBLIC_HOST`, `D1_DATABASE_NAME`, `SITE_FAMILY`, `THEME_KEY_PREFIX` eller `THEME_COOKIE_DOMAIN` som Workers Build variables. De värdena får företräde framför sparade inställningar. `CONFIG_NAMESPACE` får bara anges före den första driftsättningen; lägg inte till den som Build variable och ändra den inte när installationen väl har sparat krypterade inställningar. `D1_DATABASE_ID` och `SECRETS_STORE_ID` hämtas automatiskt och ska inte anges manuellt.
 
 Build-token måste ha behörighet för resurserna som konfigurationen hanterar. Cloudflares automatiskt skapade token har normalt Workers Scripts, KV, R2 och Routes, men saknar D1 och Secrets Store. Lägg till **D1: Edit**, **Secrets Store: Edit**, **Access: Apps and Policies: Edit** och **Access: Organizations, Identity Providers, and Groups: Read** på just den token som valts under Settings → Builds → API token. Utan Access-behörigheterna lyckas bygget ändå, men appen förblir låst och installationsguiden stängd tills ett senare bygge kan skapa Access-applikationen. Lägg även till **Account Settings: Read** om policyn ska byggas från kontots medlemmar i stället för `ADMIN_EMAIL`.
 

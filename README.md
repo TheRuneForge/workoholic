@@ -2,7 +2,7 @@
 
 Applies for jobs on your behalf at StudentConsulting, at most ten per calendar month, and collects them in a text file. The app is a Cloudflare Worker with D1, R2, Workflows and Browser Rendering, organised as an npm workspace: `apps/web`, `packages/core` and `packages/studentconsulting`.
 
-All environment-specific settings are `__NAME__` placeholders. With Cloudflare Workers Builds, the deploy step discovers resource IDs and other settings through the Worker's Build token, restores saved settings from KV, and fills in `wrangler.jsonc` before deployment. For local Wrangler deployments, use your own git-ignored values file. Your StudentConsulting sign-in and other secrets are entered in the app and stored encrypted.
+All environment-specific settings are `__NAME__` placeholders. With Cloudflare Workers Builds, the deploy step discovers resource IDs and other settings through the Worker's Build token, restores saved settings from KV, and fills in `wrangler.jsonc` before deployment. For local Wrangler deployments, use your own git-ignored values file. Put your StudentConsulting sign-in and other deployment secrets in the git-ignored `secrets.env` file and send them to the Worker with `npm run secrets:push`; Cloudflare stores them as Worker secrets.
 
 ## Run your own copy
 
@@ -32,19 +32,19 @@ The values in `cloudflare.example.env` are used for local Wrangler deployments. 
 
 | Name | Value |
 |---|---|
-| `PUBLIC_HOST` | The host name the app is served on, for example `app.example.com`. The domain must be in your Cloudflare account. |
+| `PUBLIC_HOST` | The host name the app is served on, for example `app.example.com`. The domain must be in your Cloudflare account. For an existing installation, changing it also requires a Cloudflare Access application for the new host and its AUD tag in `CF_ACCESS_AUD`; setup reuses the saved audience and does not provision a replacement automatically. |
 | `CF_ACCESS_TEAM_DOMAIN` | Your Cloudflare Access team domain, `your-team.cloudflareaccess.com`. |
 | `CF_ACCESS_AUD` | The Application Audience (AUD) tag of the Access application in front of the app. When the custom domain, the production `workers.dev` address and the Previews sit behind different Access applications, list every tag, separated by commas without spaces (at most ten). Without it nobody can sign in, so `tools/deploy.sh` refuses to deploy while it is empty. |
 | `D1_DATABASE_NAME`, `D1_DATABASE_ID` | Name and ID of your D1 database. |
 | `SECRETS_STORE_ID` | ID of your Secrets Store, which holds the key that encrypts the stored settings. |
-| `CONFIG_NAMESPACE` | A name that is mixed into that encryption. Choose it once and never change it. |
+| `CONFIG_NAMESPACE` | A name mixed into the encryption key derivation. Choose it before the first deploy and keep it unchanged for the lifetime of that installation; changing it later makes existing encrypted D1 settings unreadable. |
 | `THEME_KEY_PREFIX` | Name used for the theme setting in the browser, for example `workoholic`. |
 | `THEME_COOKIE_DOMAIN` | Optional. A parent domain to share the theme setting with your other sites. |
 | `SITE_FAMILY` | Name shown for the default theme. |
 
 The commands below need Node.js. Install the project dependencies once with `npm ci --legacy-peer-deps`; this also installs Wrangler. Each step can also be done in the Cloudflare dashboard.
 
-Do this once, before the first deploy. The first and the third command print the IDs for the table above; an account has one Secrets Store, so if you already have one, use its ID from `npm exec -- wrangler secrets-store store list --remote` instead of creating it:
+Enable R2 once in the Cloudflare dashboard before creating the bucket; the API cannot enable R2 for an account. Then do this once, before the first deploy. The first and the third command print the IDs for the table above; an account has one Secrets Store, so if you already have one, use its ID from `npm exec -- wrangler secrets-store store list --remote` instead of creating it:
 
 ```sh
 npm exec -- wrangler d1 create workoholic
@@ -99,7 +99,7 @@ Workers Builds has two separate phases. The Build command only installs the lock
 
 If no custom `PUBLIC_HOST` is configured, setup uses the account's workers.dev address. Sign-in goes through Cloudflare Access, and the deploy step creates the Access application for that address itself: it reads the team domain, finds or creates the application and stores its AUD tag with the other saved settings. The policy lets in the account's members, or the address in the `ADMIN_EMAIL` build variable if you set it. An application that already exists for the address is left as it is. An installation saved earlier with `AUTH=password` keeps password login.
 
-No variable values are needed for the default setup. Saved settings are read from KV on every build and are not overwritten by defaults. To customize an installation, set `PUBLIC_HOST`, `D1_DATABASE_NAME`, `CONFIG_NAMESPACE`, `SITE_FAMILY`, `THEME_KEY_PREFIX` or `THEME_COOKIE_DOMAIN` as Workers Build variables. These values override saved settings. `D1_DATABASE_ID` and `SECRETS_STORE_ID` are discovered automatically and should not be entered manually.
+No variable values are needed for the default setup. Saved settings are read from KV on every build and are not overwritten by defaults. To customize an installation, set `PUBLIC_HOST`, `D1_DATABASE_NAME`, `SITE_FAMILY`, `THEME_KEY_PREFIX` or `THEME_COOKIE_DOMAIN` as Workers Build variables. These values override saved settings. `CONFIG_NAMESPACE` may be supplied only before the first deploy; do not add it as a Build variable or change it after the installation has stored encrypted settings. `D1_DATABASE_ID` and `SECRETS_STORE_ID` are discovered automatically and should not be entered manually.
 
 The Build token must have access to the resources managed by this configuration. Cloudflare's automatically generated token normally includes Workers Scripts, KV, R2 and Routes, but not D1 or Secrets Store. Add **D1: Edit**, **Secrets Store: Edit**, **Access: Apps and Policies: Edit** and **Access: Organizations, Identity Providers, and Groups: Read** to the token selected under Settings → Builds → API token. Without the Access permissions the build still succeeds, but the app stays locked and the setup wizard stays closed until a later build can create the Access application. Add **Account Settings: Read** as well if the policy should be built from the account's members instead of `ADMIN_EMAIL`.
 
@@ -117,15 +117,7 @@ npm test
 npm run typecheck
 ```
 
-Run your own copy:
-
-```sh
-cp cloudflare.example.env my-values.env
-node tools/render.mjs my-values.env build
-(cd build && npm exec -- wrangler dev)
-```
-
-Secrets such as `ADMIN_PASSWORD` and `SMTP_PASSWORD` do not belong in the values file. The database is created by the files in `migrations/`. Sign-in goes through Cloudflare Access.
+For a local, isolated Wrangler setup with password sign-in and local D1 migrations, follow [Develop](docs/develop.md). It does not need Cloudflare Access or remote resources.
 
 ## Set up on Cloudflare
 
@@ -143,13 +135,13 @@ All you need is a temporary token and your domain name. A script creates the res
    ```
 
 4. A generated sign-in password is written to `.setup-secrets` (readable by the owner only). Save it and delete the file. KV also holds a temporary copy (namespace `workoholic-config`, key `first-login`); delete that key too once all setup runs have finished. If the file is missing after an interrupted run, the password is in that KV key.
-5. Connect the repo under Workers & Pages → workoholic → Settings → Builds and run `npm run setup:cloudflare` again (the token is still needed). The script then sets the build and deploy commands itself. The settings (no secrets) are stored in a KV namespace, `workoholic-config`, and the build reads them from there, so no build variables are needed. Without the **Workers CI: Edit** permission the script prints the two commands to fill in by hand instead. If the build cannot read KV, the same output has a fallback with build variables. **Delete the temporary token** in the dashboard only once this step is done.
+5. Connect the repo under Workers & Pages → workoholic → Settings → Builds and run `npm run setup:cloudflare` again (the token is still needed). The script then sets the build and deploy commands itself. The settings (no secrets) are stored in a KV namespace, `workoholic-config`, and the build reads and writes them there, so the selected Build token needs Workers KV Storage: Edit. Without the **Workers CI: Edit** permission the script prints the two commands to fill in by hand instead. A KV permission error is not bypassed by build variables; grant the selected token the required KV permissions and rerun setup. **Delete the temporary token** in the dashboard only once this step is done.
 
 The script is safe to run again: existing resources are reused, and the encryption key `WORKOHOLIC_CONFIG_KEY` is never replaced.
 
 **Afterwards**
 - **Running setup again:** for the first setup and for changing settings, for example switching login to Cloudflare Access (`AUTH=access` plus `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` in `setup.env`). A rerun needs a token with the setup permissions (D1, R2, Workers Scripts, Workers KV, Secrets Store and Workers CI). If you deleted the first one, create a new one with the link in step 2. Only one run at a time is allowed per checkout (`.setup-lock`). If you run the script from several checkouts, coordinate the runs yourself, otherwise two passwords can be generated and only the last one works.
-- **Code changes and new migrations** on a running installation go through Workers Builds. If the build stops at the migration step, the default Workers Builds token may lack D1 access. Pick your own token with D1: Edit, Workers Scripts: Edit and Workers KV Storage: Read (the build reads the settings from KV) under Settings → Builds → API token.
+- **Code changes and new migrations** on a running installation go through Workers Builds. If the build stops at the migration step, the default Workers Builds token may lack D1 access. Pick your own token with D1: Edit, Workers Scripts: Edit, Workers KV Storage: Edit and Secrets Store: Edit under Settings → Builds → API token. The build reads and writes the settings in KV and needs Secrets Store access for the configuration key.
 - **Further secrets**, for example `STUDENTCONSULTING_EMAIL` and `STUDENTCONSULTING_PASSWORD`, go in the file `secrets.env` (`NAME=value` lines, git-ignored) and are sent with `npm run secrets:push`. Only the names are printed. A token with Workers Scripts: Edit as `CLOUDFLARE_API_TOKEN` in `setup.env` is enough.
 - **Requirements:** Node 22.12 or newer (Node loads `setup.env` with `--env-file-if-exists`) and macOS, Linux or WSL. The scripts do not run directly on Windows.
 
@@ -165,13 +157,12 @@ The script is safe to run again: existing resources are reused, and the encrypti
 
 ## Continuous integration
 
-| Workflow | Runs on | What it does |
+| Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | the merge queue | installs dependencies, runs the tests and the typecheck, dry-runs the deployment and checks addresses |
-| `docs.yml` | pull requests, `main` | builds the documentation and publishes it to GitHub Pages from `main` |
-| `security.yml` | the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
+| `ci.yml` | Pull requests targeting `dev` or `main`, or manual dispatch | Installs dependencies, runs tests and typechecking, dry-runs deployment and checks addresses. |
+| `docs.yml` | Pull requests targeting `main`, pushes to `main`, or manual dispatch | Builds the documentation with Zensical; publishes it to GitHub Pages on non-PR runs on `main`. |
 
-Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. Pull requests are merged with owner approval using squash; this repository does not use a merge queue.
+Workflow action versions and their resolved SHAs are recorded in `.github/workflows/actions.lock`. Pull requests require owner approval and use squash merging. This repository does not use a merge queue.
 
 Svenska: se [docs/sv/README.md](docs/sv/README.md).
 
