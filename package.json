@@ -11,11 +11,11 @@
     "secrets:push": "node --env-file-if-exists=setup.env tools/secrets.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2",
-    "wrangler": "4.172.0"
+    "wrangler": "4.173.1"
   },
   "workspaces": [
     "apps/*",
