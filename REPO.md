@@ -24,6 +24,18 @@
 
 - Keep this file focused on repository facts, conventions, architecture and documentation/tooling requirements. Agent behavior and task execution rules belong in `AGENTS.md`.
 
-## Ubuntu toolchain reference
+## Ubuntu toolchain
 
-- Read `docs/agents/ubuntu-baseline.md` before changing runner labels, toolchain installation, Ubuntu package pins, or documentation-tool installation.
+Linux jobs use ubuntu-latest (Ubuntu 26.04 LTS). Keep that floating runner label. System toolchains come from Ubuntu APT and are pinned to MAJOR.MINOR.*; patch levels and Ubuntu revisions float to matching archive updates. Dependabot has no APT ecosystem and does not update these packages.
+
+| Package | Pin | Workflow |
+|---|---|---|
+| nodejs | 22.22.* | ci.yml, docs.yml, Dockerfile |
+| npm | 9.2.* | ci.yml, Dockerfile |
+| python3, python3.14, python3.14-minimal | 3.14.* | docs.yml |
+| libpython3.14-minimal, libpython3.14-stdlib | 3.14.* | docs.yml |
+| python3-venv, python3.14-venv | 3.14.* | docs.yml |
+
+The Dockerfile starts from ubuntu:latest pinned by digest (Ubuntu 26.04), runs apt-get update and apt-get upgrade, and pins Node.js and npm to the versions above. Dependabot's Docker ecosystem updates the base-image digest; its Docker Compose, npm and GitHub Actions ecosystems update container, application and workflow dependencies. Zensical is the sole PyPI toolchain exception: its complete dependency set is pinned in requirements-docs.txt and installed into the ignored .venv-docs/. Do not add separate toolchain managers or downloaded binaries.
+
+No Semgrep or Trivy workflow is configured in this repository.
