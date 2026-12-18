@@ -1,0 +1,59 @@
+// PreToolUse hook for file edits and Bash: the lockfile is never edited by hand.
+// It fails closed: input it cannot parse is blocked.
+import { realpathSync } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
+
+const LOCKFILE = "never edit package-lock.json by hand. Use npm install or npm uninstall so npm updates it.";
+
+const block = (why) => {
+  console.error(`Blocked: ${why}`);
+  process.exit(2);
+};
+
+let data;
+try {
+  let input = "";
+  for await (const chunk of process.stdin) input += chunk;
+  data = JSON.parse(input);
+} catch {
+  block("the hook input could not be parsed.");
+}
+
+const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+const real = (p) => {
+  try {
+    return realpathSync(p);
+  } catch {
+    // The file may not exist yet: resolve its nearest existing parent instead.
+    try {
+      return resolve(realpathSync(dirname(p)), p.slice(dirname(p).length + 1));
+    } catch {
+      return p;
+    }
+  }
+};
+
+// Returns the reason a project-relative path is protected, or "".
+const reasonFor = (file) => {
+  const rel = relative(real(root), real(resolve(root, file)))
+    .replaceAll("\\", "/")
+    .toLowerCase();
+  if (rel === "package-lock.json") return LOCKFILE;
+  return "";
+};
+
+const input = data?.tool_input ?? {};
+
+if (data?.tool_name === "Bash") {
+  const command = String(input.command ?? "");
+  // Heuristic: a write-type command that names a protected path.
+  const writes = /(\bsed\s+(-\S*\s+)*-\S*i|\bperl\s+(-\S*\s+)*-\S*i|\btee\b|\bmv\b|\bcp\b|\brm\b|\bln\b|\btruncate\b|>>?)/;
+  if (writes.test(command)) {
+    if (/(^|[\s/'"=])package-lock\.json\b/i.test(command)) block(LOCKFILE);
+  }
+} else {
+  const file = input.file_path ?? input.path ?? input.notebook_path;
+  if (typeof file !== "string" || file === "") block("the tool call names no file path.");
+  const why = reasonFor(file);
+  if (why) block(why);
+}
