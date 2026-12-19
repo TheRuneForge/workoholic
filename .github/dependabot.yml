@@ -7,6 +7,7 @@ version: 2
 updates:
 
   - package-ecosystem: github-actions
+    target-branch: dev
     directory: "/"
     schedule:
       interval: weekly
@@ -18,6 +19,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -29,6 +31,7 @@ updates:
           - patch
 
   - package-ecosystem: npm
+    target-branch: dev
     directory: "/"
     schedule:
       interval: weekly
@@ -40,6 +43,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -51,6 +55,7 @@ updates:
           - patch
 
   - package-ecosystem: docker
+    target-branch: dev
     directory: "/"
     schedule:
       interval: weekly
@@ -62,6 +67,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -73,6 +79,7 @@ updates:
           - patch
 
   - package-ecosystem: docker-compose
+    target-branch: dev
     directory: "/"
     schedule:
       interval: weekly
@@ -84,6 +91,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -95,6 +103,7 @@ updates:
           - patch
 
   - package-ecosystem: pip
+    target-branch: dev
     directory: "/"
     schedule:
       interval: weekly
@@ -106,6 +115,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
