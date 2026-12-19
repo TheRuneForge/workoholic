@@ -18,6 +18,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -40,6 +41,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -62,6 +64,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -84,6 +87,7 @@ updates:
       - dependencies
     assignees:
       - DataRunesmith
+      - CampfireQueen
     commit-message:
       prefix: chore
       include: scope
@@ -95,6 +99,9 @@ updates:
           - patch
   - package-ecosystem: pip
     directory: "/"
+    assignees:
+      - DataRunesmith
+      - CampfireQueen
     schedule:
       interval: weekly
     cooldown:
