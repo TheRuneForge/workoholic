@@ -1,41 +1,52 @@
-# Repository conventions
+# REPO.md
 
-## Documentation language
+Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i `AGENTS.md`.
 
-- Write and maintain documentation in English and Swedish.
-- Keep the Swedish version under `/sv`, mirroring the English documentation structure where practical.
-- Keep both language versions aligned when documentation changes; do not leave one language stale.
+## Om repositoryt
 
-## Documentation tooling
+Workoholic är en webbapplikation och automatisering för jobbansökningar. Repositoryt är ett npm-workspace med flera appar och paket, byggt kring Cloudflare Workers.
 
-- Use Zensical to build and serve the repository documentation.
-- Keep Zensical and its complete dependency set pinned in `requirements-docs.txt`.
-- Install the pinned documentation toolchain into the ignored repository-local `.venv-docs/`; do not install it into the system Python environment or mix it with application dependencies.
-- Python and the virtual-environment support must come from the repository's supported Ubuntu environment. Do not introduce a separate Python toolchain manager or an unpinned documentation dependency.
-- Keep documentation build configuration and navigation in the repository. Validate both language versions with the same documentation build.
+- Språk: TypeScript och JavaScript (Node.js ESM).
+- Paket: npm workspaces; `package-lock.json` är incheckad.
+- Standardbranch: `main`.
+- Cloudflare-konfiguration: `wrangler.jsonc` och miljöexempel.
 
-## Package installation policy
+## Struktur
 
-- Zensical 0.1.6 is the sole PyPI exception to the APT-only package requirement. Install it and its complete pinned dependency set only in `.venv-docs/`, using `requirements-docs.txt`.
-- Python and virtual-environment support must come from Ubuntu APT. Do not generalize the Zensical exception to any other package or tool.
-- Do not bypass dependency, license or security-policy findings; report them and wait for an owner decision when an exception is needed.
+| Sökväg | Innehåll |
+|---|---|
+| `apps/` | Applikationer i workspace. |
+| `packages/` | Delade workspace-paket. |
+| `migrations/` | Databasmigreringar. |
+| `tools/` | Deploy-, adress- och setup-verktyg. |
+| `docs/`, `site-docs/`, `zensical.toml` | Dokumentation och byggkonfiguration. |
+| `requirements-docs.txt` | Låsta dokumentationsberoenden. |
+| `main.json` | Repositoryts applikations-/projektkonfiguration. |
+| `.github/` | CI, dokumentation, release-please och Actions Lock. |
 
-## Repository-specific guidance
+## Lokala kontroller
 
-- Keep this file focused on repository facts, conventions, architecture and documentation/tooling requirements. Agent behavior and task execution rules belong in `AGENTS.md`.
+Kör från repositoryts rot:
 
-## Ubuntu toolchain
+```sh
+npm ci --ignore-scripts --legacy-peer-deps
+npm test
+npm run typecheck
+sh tools/deploy.sh cloudflare.example.env --dry-run
+node tools/check-addresses.mjs
+```
 
-Linux jobs use ubuntu-latest (Ubuntu 26.04 LTS). Keep that floating runner label. System toolchains come from Ubuntu APT and are pinned to MAJOR.MINOR.*; patch levels and Ubuntu revisions float to matching archive updates. Dependabot has no APT ecosystem and does not update these packages.
+Dokumentationsbygge:
 
-| Package | Pin | Workflow |
-|---|---|---|
-| nodejs | 22.22.* | ci.yml, docs.yml, Dockerfile |
-| npm | 9.2.* | ci.yml, Dockerfile |
-| python3, python3.14, python3.14-minimal | 3.14.* | docs.yml |
-| libpython3.14-minimal, libpython3.14-stdlib | 3.14.* | docs.yml |
-| python3-venv, python3.14-venv | 3.14.* | docs.yml |
+```sh
+python3 -m venv .venv-docs
+.venv-docs/bin/pip install --require-hashes -r requirements-docs.txt
+.venv-docs/bin/zensical build --clean --strict
+```
 
-The Dockerfile starts from ubuntu:latest pinned by digest (Ubuntu 26.04), runs apt-get update and apt-get upgrade, and pins Node.js and npm to the versions above. Dependabot's Docker ecosystem updates the base-image digest; its Docker Compose, npm and GitHub Actions ecosystems update container, application and workflow dependencies. Zensical is the sole PyPI toolchain exception: its complete dependency set is pinned in requirements-docs.txt and installed into the ignored .venv-docs/. Do not add separate toolchain managers or downloaded binaries.
+## Konfiguration och beroenden
 
-No Semgrep or Trivy workflow is configured in this repository.
+- `package.json` definierar workspaces och gemensamma kommandon; respektive workspace har egna paketdefinitioner.
+- `package-lock.json` styr Node-beroenden. Använd den angivna installationsflaggan för att få samma peer dependency-upplösning som projektet.
+- `cloudflare.example.env` och `setup.example.env` är mallar. Lägg aldrig riktiga tokens eller hemligheter i repositoryt.
+- `CHANGELOG.md` hanteras av release-please och redigeras inte manuellt.
