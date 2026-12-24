@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/TheRuneForge/workoholic/compare/jobb-v1.2.0...jobb-v1.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* publicera inte fyndens detaljer i issues ([#221](https://github.com/TheRuneForge/workoholic/issues/221)) ([f987c29](https://github.com/TheRuneForge/workoholic/commit/f987c295c87789923d16ef63a5932fd265a90291))
+
 ## [1.2.0](https://github.com/TheRuneForge/workoholic/compare/jobb-v1.1.3...jobb-v1.2.0) (2026-12-15)
 
 
