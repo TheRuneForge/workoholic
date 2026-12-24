@@ -1897,10 +1897,6 @@ function normalize(value: string): string {
   return value.toLocaleLowerCase("sv-SE").replace(/\s+/g, " ").trim();
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
