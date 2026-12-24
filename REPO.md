@@ -84,3 +84,7 @@ CI installerar nodejs 22.22.* och npm 9.2.* från Ubuntu APT. Dokumentationsjobb
 - `feat:` ger minor, `fix:` ger patch och `!` eller en `BREAKING CHANGE:`-fotnot ger major. Andra typer är `docs`, `test`, `refactor`, `ci` och `chore`.
 - Dependabot kontrollerar `github-actions`, `npm`, `docker`, `docker-compose` och `pip`.
 - `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.
+
+## Fynd till issues
+
+`.github/workflows/fynd-till-issues.yml` skapar dagligen issues av fynd från code scanning, Dependabot och code quality.

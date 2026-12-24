@@ -1,4 +1,4 @@
-# Develop
+# Utveckla
 
 ```sh
 npm ci --legacy-peer-deps
@@ -6,11 +6,11 @@ npm test
 npm run typecheck
 ```
 
-## Run a local copy
+## Kör en lokal kopia
 
-This setup uses a local D1 database and password sign-in. It needs no Cloudflare account, Access application or remote resources. The generated configuration and local secrets stay in the ignored `build/` directory.
+Den här uppsättningen använder en lokal D1-databas och lösenordsinloggning. Du behöver inget Cloudflare-konto, ingen Access-applikation och inga fjärrresurser. Den genererade konfigurationen och de lokala hemligheterna stannar i den Git-ignorerade katalogen `build/`.
 
-Create a local-only values file and render the Worker:
+Skapa en lokal värdefil och rendera Workern:
 
 ```sh
 cat > .cloudflare.local.env <<'EOF'
@@ -28,17 +28,17 @@ EOF
 node tools/render.mjs .cloudflare.local.env build
 ```
 
-Create local-only authentication and encryption secrets. The password is printed once so you can sign in; `.dev.vars` is restricted to your user and is inside the ignored build directory.
+Skapa lokala inloggnings- och krypteringshemligheter. Lösenordet skrivs ut en gång så att du kan logga in. `.dev.vars` är endast läsbar för din användare och ligger i den ignorerade byggkatalogen.
 
 ```sh
-node -e 'const { randomBytes } = require("node:crypto"); const { writeFileSync, chmodSync } = require("node:fs"); const password = randomBytes(24).toString("base64url"); const key = randomBytes(32).toString("base64"); writeFileSync("build/.dev.vars", `AUTH_MODE=password\nADMIN_PASSWORD=${password}\nWORKOHOLIC_CONFIG_KEY=${key}\n`, { mode: 0o600 }); chmodSync("build/.dev.vars", 0o600); console.log(`Local admin password: ${password}`);'
+node -e 'const { randomBytes } = require("node:crypto"); const { writeFileSync, chmodSync } = require("node:fs"); const password = randomBytes(24).toString("base64url"); const key = randomBytes(32).toString("base64"); writeFileSync("build/.dev.vars", `AUTH_MODE=password\nADMIN_PASSWORD=${password}\nWORKOHOLIC_CONFIG_KEY=${key}\n`, { mode: 0o600 }); chmodSync("build/.dev.vars", 0o600); console.log(`Lokalt administratörslösenord: ${password}`);'
 ```
 
-Apply the migrations to Wrangler's local D1 database, then start the Worker:
+Kör migreringarna mot Wranglers lokala D1-databas och starta sedan Workern:
 
 ```sh
 (cd build && npm exec -- wrangler d1 migrations apply DB --local)
 (cd build && npm exec -- wrangler dev)
 ```
 
-Open `http://localhost:8787` and sign in with the password printed above. This does not apply migrations to or connect to a remote database. For production, use the Cloudflare setup instructions instead; never reuse the local password or key.
+Öppna `http://localhost:8787` och logga in med lösenordet som skrevs ut. Det här kör inte migreringar mot och ansluter inte till någon fjärrdatabas. Följ Cloudflare-instruktionerna för produktion; återanvänd aldrig det lokala lösenordet eller nyckeln.
