@@ -1,7 +1,7 @@
-# How the repository is organised
+# Så är repot uppbyggt
 
-- `apps/web` is the Worker (`src`: sign-in, dashboard, runs and automation, storage, notifications and quota) with tests next to the code.
-- `packages/core` and `packages/studentconsulting` are the shared packages: the core and the StudentConsulting source.
-- `wrangler.jsonc` has D1, R2, Workflows, Browser Rendering and a cron trigger on the 10th to the 13th of each month; `migrations/` holds the D1 migrations.
-- `tools/` has `setup.mjs` (creates missing resources and fills in the settings under Workers Builds), `deploy.sh`, `render.mjs`, `secrets.mjs`, `check-addresses.mjs` and the documentation tools.
-- `test/` holds the root tests for `node --test`. `docker/` and `Dockerfile` run the app in a container.
+- `apps/web` är Workern (`src`: inloggning, instrumentpanel, körning och automation, lagring, notiser och kvot) med tester bredvid koden.
+- `packages/core` och `packages/studentconsulting` är de delade paketen: kärnan och källan för StudentConsulting.
+- `wrangler.jsonc` har D1, R2, Workflows, Browser Rendering och en cron-trigger den 10–13 varje månad; `migrations/` innehåller D1-migreringarna.
+- `tools/` har `setup.mjs` (skapar saknade resurser och fyller i inställningarna vid Workers Builds), `deploy.sh`, `render.mjs`, `secrets.mjs`, `check-addresses.mjs` och dokumentationsverktygen.
+- `test/` innehåller rottesterna för `node --test`. `docker/` och `Dockerfile` kör appen i en container.
