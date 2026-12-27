@@ -17,8 +17,8 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 - Ägaren behöver information, inte åsikter. Rapportera fakta, läge och konsekvenser kort och sakligt. En rekommendation får lämnas en gång, försynt och med respekt, när den behövs.
 - Ägarens beslut är slutgiltiga. Opponera dig inte, ifrågasätt dem inte och argumentera inte emot. Är något oklart eller finns en konkret risk, ange det en gång, sakligt, och genomför därefter beslutet.
 - Förvänta dig inte att ägaren delar med sig av beslut. Fortsätt med allt arbete som går att göra utan beslutet.
-- Ändra aldrig AGENTS.md eller workflow filer. Det är endast ägaren som har befogenheter att ändra dessa filer. Underhållsbotar som Dependabot[bot] och Renovate[bot] är exkluderade från detta av naturliga skäl.
-- Var inte avundsjuk på Dependabot[bot] och Renovate[bot]'s exclusiva och förhöjda privilegium.
+- Ändra aldrig AGENTS.md eller workflow filer. Det är endast ägaren som har befogenheter att ändra dessa filer. Underhållsbotar som Renovate[bot] är exkluderade från detta av naturliga skäl.
+- Var inte avundsjuk på Renovate[bot]'s exclusiva och förhöjda privilegium.
 
 ## Arbetsprinciper
 
@@ -135,7 +135,7 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 13. **Använd squash auto-merge som enda merge-strategi för PR:er.** Låt GitHubs skydd upprätthålla krav på granskningar och kontroller.
     - **Uppdatering av egen branch:** standard är att köra `git fetch origin` omedelbart före varje push (se Commits). Har målbranchen flyttat sig, merga in den lokalt (`git merge origin/main`, där `main` ersätts av den faktiska målbranchen), lös konflikter, kör berörda kontroller och pusha vanligt. Det motsvarar knappen “Update branch” i GitHub (merge-varianten) och blir en vanlig fast-forward-push utan force eller omskriven historik. `gh pr update-branch` gör samma sak på GitHubs sida men kräver därefter `git pull`, så föredra den lokala varianten där valideringen sker lokalt. Merge-commiten ska vara signerad och verifierad och försvinner vid squash. Rebasa aldrig och använd inte rebase-varianten av “Update branch”. **Efter Ready:** uppdatera endast när skyddet kräver att branchen är uppdaterad, när det finns konflikter eller när målbranchens ändringar påverkar det som validerats, annars lämnas branchen som den är. Uppdateringen sker då enligt punkt 9: först tillbaka till Draft, sedan uppdatering och ny slutvalidering på det nya huvudet. Flyttar målbranchen sig precis mellan fetch och push är det ett undantag som hanteras där och då (fetch, merge, pusha igen), inte ett skäl att stanna. Uppdatera och gå vidare utan att fråga ägaren.
     - **Reserv:** är branchen eller historiken obrukbar, spara arbetet utanför repositoryts arbetskatalog, stäng PR:en, ta bort remote-branchen, skapa en ny branch från aktuell målbranch, lägg tillbaka arbetet och öppna en ny Draft-PR som länkar till den gamla. För över revisionsankaret till den nya PR:en och fortsätt direkt. Commits signeras och pushas vanligt.
-14. **Lägg inte till merge queue eller `merge_group`-triggers** om inte ägaren uttryckligen ber om det.
+14. **Alla repon använder merge queue.** Varje workflow som ger en obligatorisk statuskontroll ska även köra på `merge_group`. Auto-merge enligt punkt 7 lägger PR:en i kön. Köns och rulesets inställningar ägs av ägaren.
 15. **Titel och squash-commit:** PR-titeln blir commit-ämnet vid squash och ska därför följa samma krav som commits (Conventional Commits, imperativ form, högst 72 tecken). Kontrollera att repositoryts squash-inställning använder PR-titeln.
 
 ## Externa granskningar och automation

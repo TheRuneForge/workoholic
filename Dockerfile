@@ -1,7 +1,7 @@
 # Self-hosted copy: the Worker runs in wrangler's local runtime and keeps its
 # data in /data. No Cloudflare account is needed. The libraries are what the
 # bundled Chrome needs to start.
-# The latest Ubuntu LTS by digest; Dependabot moves the digest. Node and npm come from
+# The latest Ubuntu LTS by digest; Renovate moves the digest. Node and npm come from
 # the Ubuntu archive, pinned to major.minor; the patch part follows the archive.
 FROM ubuntu:latest@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 # apt-get upgrade applies the maintenance and security fixes Ubuntu has published
