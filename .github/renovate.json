@@ -1,7 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)"
   ],
   "timezone": "Europe/Stockholm",
   "schedule": [
@@ -34,9 +35,19 @@
       "automerge": true
     },
     {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
       "matchManagers": [
         "github-actions"
       ],
+      "groupName": "github-actions",
       "automerge": false
     }
   ]
