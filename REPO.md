@@ -82,7 +82,7 @@ CI installerar nodejs 22.22.* och npm 9.2.* från Ubuntu APT. Dokumentationsjobb
 
 - release-please (`release-type: node`, paket `@jobb/jobb`) uppdaterar `package.json`, manifestet och `CHANGELOG.md`. Redigera inte `CHANGELOG.md` för hand.
 - `feat:` ger minor, `fix:` ger patch och `!` eller en `BREAKING CHANGE:`-fotnot ger major. Andra typer är `docs`, `test`, `refactor`, `ci` och `chore`.
-- Renovate (`.github/renovate.json`) håller GitHub Actions, npm, Docker, Docker Compose och pip uppdaterade. Actions-uppdateringar mergas inte automatiskt. Ändringar i `*.yml`, `*.yaml` och `*.md` kräver dessutom teamets godkännande. Säkerhetsuppdateringar öppnas av både Renovate och Dependabot security updates.
+- Renovate (`.github/renovate.json`) håller GitHub Actions, npm, Docker, Docker Compose och pip uppdaterade. Renovate mergar minor, patch och digest automatiskt, major mergas för hand. Ändringar i `*.yml`, `*.yaml` och `*.md` kräver teamets godkännande. Säkerhetsuppdateringar öppnas av både Renovate och Dependabot security updates.
 - `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.
 
 ## Fynd till issues

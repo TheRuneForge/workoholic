@@ -42,15 +42,13 @@
         "digest"
       ],
       "minimumReleaseAge": null,
-      "groupName": "docker digest",
-      "automerge": false
+      "groupName": "docker digest"
     },
     {
       "matchManagers": [
         "github-actions"
       ],
-      "groupName": "github-actions",
-      "automerge": false
+      "groupName": "github-actions"
     }
   ]
 }
