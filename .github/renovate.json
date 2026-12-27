@@ -41,7 +41,9 @@
       "matchUpdateTypes": [
         "digest"
       ],
-      "minimumReleaseAge": null
+      "minimumReleaseAge": null,
+      "groupName": "docker digest",
+      "automerge": false
     },
     {
       "matchManagers": [
