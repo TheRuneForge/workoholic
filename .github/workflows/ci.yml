@@ -1,26 +1,20 @@
 name: CI
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-    branches: [main]
-  workflow_dispatch:
+  push:
+    branches-ignore:
+      - main
+      - 'gh-readonly-queue/**'   # får inte tas bort, annars kan kön bli grön utan tester
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -49,3 +43,58 @@ jobs:
 
       - name: Check addresses
         run: node tools/check-addresses.mjs
+
+  no-suppressions:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Stoppa nya tystningsdirektiv
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          diff=$(git diff -U0 "$BASE...HEAD" -- . ':!.github/workflows/ci.yml')
+          if grep -Ei '^\+.*(codeql\[|lgtm\[|nosemgrep|noqa|eslint-disable|@ts-ignore|@ts-nocheck|@ts-expect-error|type: *ignore)' <<<"$diff"; then
+            echo "Nya tystningsdirektiv hittades. Åtgärda orsaken."
+            exit 1
+          fi
+
+  codeql:
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml
+
+  ci:
+    name: CI
+    needs: [test, no-suppressions, codeql]
+    if: ${{ always() && github.event_name == 'merge_group' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kontrollera resultat
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+
+  back-to-draft:
+    needs: [test, no-suppressions, codeql, ci]
+    if: ${{ always() && github.event_name == 'merge_group' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Gör PR till draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          PR=$(echo "$HEAD_REF" | sed -n 's#.*/pr-\([0-9]*\)-.*#\1#p')
+          for i in 1 2 3 4 5; do
+            gh pr ready "$PR" --undo -R "$GITHUB_REPOSITORY" && exit 0
+            sleep 10
+          done
+          exit 1
