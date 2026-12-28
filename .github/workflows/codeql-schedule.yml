@@ -1,0 +1,14 @@
+name: CodeQL schema
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions: {}
+
+jobs:
+  codeql:
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml

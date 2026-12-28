@@ -8,13 +8,14 @@ on:
   merge_group:
     types: [checks_requested]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   test:
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -47,6 +48,8 @@ jobs:
   no-suppressions:
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -62,6 +65,24 @@ jobs:
             exit 1
           fi
 
+  zizmor:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installera Zizmor med hashkontroll
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zizmor-venv"
+          "$RUNNER_TEMP/zizmor-venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary :all: -r .github/requirements-zizmor.txt
+      - name: Granska workflow-filerna
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/zizmor-venv/bin/zizmor" --min-severity=high .github/'
+
   codeql:
     if: github.event_name == 'merge_group'
     permissions:
@@ -71,16 +92,17 @@ jobs:
 
   ci:
     name: CI
-    needs: [test, no-suppressions, codeql]
+    needs: [test, no-suppressions, zizmor, codeql]
     if: ${{ always() && github.event_name == 'merge_group' }}
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Kontrollera resultat
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
 
   back-to-draft:
-    needs: [test, no-suppressions, codeql, ci]
+    needs: [test, no-suppressions, zizmor, codeql, ci]
     if: ${{ always() && github.event_name == 'merge_group' && contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     permissions:
