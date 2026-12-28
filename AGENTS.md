@@ -135,7 +135,7 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 13. **Använd squash auto-merge som enda merge-strategi för PR:er.** Låt GitHubs skydd upprätthålla krav på granskningar och kontroller.
     - **Uppdatering av egen branch:** standard är att köra `git fetch origin` omedelbart före varje push (se Commits). Har målbranchen flyttat sig, merga in den lokalt (`git merge origin/main`, där `main` ersätts av den faktiska målbranchen), lös konflikter, kör berörda kontroller och pusha vanligt. Det motsvarar knappen “Update branch” i GitHub (merge-varianten) och blir en vanlig fast-forward-push utan force eller omskriven historik. `gh pr update-branch` gör samma sak på GitHubs sida men kräver därefter `git pull`, så föredra den lokala varianten där valideringen sker lokalt. Merge-commiten ska vara signerad och verifierad och försvinner vid squash. Rebasa aldrig och använd inte rebase-varianten av “Update branch”. **Efter Ready:** uppdatera endast när skyddet kräver att branchen är uppdaterad, när det finns konflikter eller när målbranchens ändringar påverkar det som validerats, annars lämnas branchen som den är. Uppdateringen sker då enligt punkt 9: först tillbaka till Draft, sedan uppdatering och ny slutvalidering på det nya huvudet. Flyttar målbranchen sig precis mellan fetch och push är det ett undantag som hanteras där och då (fetch, merge, pusha igen), inte ett skäl att stanna. Uppdatera och gå vidare utan att fråga ägaren.
     - **Reserv:** är branchen eller historiken obrukbar, spara arbetet utanför repositoryts arbetskatalog, stäng PR:en, ta bort remote-branchen, skapa en ny branch från aktuell målbranch, lägg tillbaka arbetet och öppna en ny Draft-PR som länkar till den gamla. För över revisionsankaret till den nya PR:en och fortsätt direkt. Commits signeras och pushas vanligt.
-14. **Alla repon använder merge queue.** Kontrollerna körs endast i kön (`merge_group`). Workflows som ger en obligatorisk statuskontroll behåller `pull_request` men hoppar över jobbet där, så att PR:en kan läggas i kön. Auto-merge enligt punkt 7 lägger PR:en i kön. Köns och rulesets inställningar ägs av ägaren.
+14. **Repositoryt använder merge queue.** Kontrollerna körs endast i kön (`merge_group`). `.github/workflows/ci.yml` behåller en `push`-trigger på arbetsbranches där testjobben hoppas över, så att PR:en kan läggas i kön. Uteslutningen av `gh-readonly-queue/**` får inte tas bort. Auto-merge enligt punkt 7 lägger PR:en i kön. Köns och rulesets inställningar ägs av ägaren.
 15. **Titel och squash-commit:** PR-titeln blir commit-ämnet vid squash och ska därför följa samma krav som commits (Conventional Commits, imperativ form, högst 72 tecken). Kontrollera att repositoryts squash-inställning använder PR-titeln.
 
 ## Externa granskningar och automation
@@ -170,7 +170,7 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 
 ### Var det dokumenteras
 
-- Dokumentera alla granskningsfynd, utredningar, ställningstaganden, åtgärder, valideringsresultat och accepterade risker i kommentarer i samma GitHub-PR.
+- Dokumentera alla granskningsfynd, utredningar, ställningstaganden, åtgärder, valideringsresultat och accepterade risker i kommentarer eller PR-artifacts i samma GitHub-PR.
 - Skapa eller använd inte någon `.md`-fil eller annan repositoryfil som dokumentation eller revisionsunderlag.
 - Underhåll en primär ankarkommentar som enda index och uppdatera den allteftersom fynden fortskrider.
 - Inline-granskningstrådar får innehålla den ursprungliga diskussionen, men ankarkommentaren ska innehålla den samlade dokumentationen och länka till relevant tråd, kontroll, jobb, rapport eller logg.
@@ -179,7 +179,7 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 ### Långa revisionsposter
 
 - Håll ankarkommentaren så kortfattad att den förblir läsbar.
-- Blir dokumentationen för lång för en kommentar, lägg till numrerade fortsättningskommentarer som egna kommentarer på toppnivå i PR-konversationen (till exempel “Audit record – Part 2 of 3”).
+- Blir dokumentationen för lång för en kommentar, lägg till PR-artifacts eller numrerade fortsättningskommentarer som egna kommentarer på toppnivå i PR-konversationen (till exempel “Audit record – Part 2 of 3”).
 - Varje fortsättning ska länka till ankarkommentaren och föregående del.
 - Uppdatera ankarkommentaren med länkar till varje fortsättningsdel och deras ämnen.
 - Vanliga PR-kommentarer är inte nästlade svar. Beskriv dem inte som svar under ankarkommentaren och förlita dig inte på det.
@@ -228,13 +228,21 @@ Där ett repository använder Zensical:
 - Python och virtuell miljö-basen ska fortfarande komma från Ubuntu APT.
 - Undantaget gäller endast Zensical. Generalisera det inte till andra paket eller verktyg.
 
+### Zizmor-undantaget
+
+Zizmor är ett uttryckligt undantag från APT-kravet, eftersom paketet inte finns i Ubuntu APT.
+
+- Installera det från PyPI i en isolerad virtuell miljö.
+- Lås det i `.github/requirements-zizmor.txt` med exakt version och hash, och installera med `--require-hashes`.
+- Undantaget gäller endast Zizmor. Generalisera det inte till andra paket eller verktyg.
+
 ## Filer och dokumentation
 
 Dokumentationen är uppdelad efter vem den är till för. Skapa inga andra dokumentationsfiler och lägg inga anteckningar, instruktioner, rapporter eller revisionsposter för agenter i repositoryt.
 
 - **För AI-agenter:** `AGENTS.md` (regler, denna fil) och `REPO.md` (repositoryspecifika detaljer, till exempel lokala kommandon och struktur). `REPO.md` beskriver repositoryt och lägger inte till eller åsidosätter regler i `AGENTS.md`.
 - **För människor och AI-agenter, mest människor:** `SECURITY.md`, `CODE_OF_CONDUCT.md`, `README.md` och `LICENSE`.
-- **`CHANGELOG.md`:** skrivs automatiskt av release-please. Redigera den aldrig för hand. Innehållet styrs av Conventional Commits och PR-titlar.
+- **`CHANGELOG.md`:** historik från tidigare releaser. Redigera den aldrig för hand.
 - **`/docs`:** för människor som vill klona repositoryt och köra koden. Det är inte en plats för agentanteckningar, agentinstruktioner eller annat som inte hör till användning av koden.
 
 ## Språk och kommunikation
