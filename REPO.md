@@ -47,6 +47,14 @@ python3 -m venv .venv-docs
 .venv-docs/bin/zensical build --clean --strict
 ```
 
+Workflow-filerna (Zizmor):
+
+```sh
+python3 -m venv /tmp/zizmor
+/tmp/zizmor/bin/pip install --require-hashes -r .github/requirements-zizmor.txt
+/tmp/zizmor/bin/zizmor --min-severity=high .github/
+```
+
 ### Nya tystningsdirektiv
 
 CI stoppar nya direktiv som tystar skannrar eller lintare i en PR (jobbet `no-suppressions` i `.github/workflows/ci.yml`). Samma kontroll lokalt mot `origin/main` (ingen träff betyder godkänt):
@@ -69,7 +77,7 @@ CI installerar nodejs 22.22.* och npm 9.2.* från Ubuntu APT. Dokumentationsjobb
 
 - Byggs med Zensical. Konfiguration och navigation ligger i `zensical.toml`.
 - Hela den låsta beroendeuppsättningen ligger i `requirements-docs.txt` med exakt version och hashar för alla paket och installeras med `--require-hashes` i `.venv-docs/`. Blanda den inte med applikationens beroenden.
-- Python och stödet för virtuella miljöer kommer från Ubuntu APT. Zensical är det enda PyPI-undantaget.
+- Python och stödet för virtuella miljöer kommer från Ubuntu APT. Zensical och Zizmor (se `.github/requirements-zizmor.txt`) är de enda PyPI-undantagen.
 - Dokumentationen publiceras till GitHub Pages från `main`.
 
 ## Konfiguration och beroenden
