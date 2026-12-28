@@ -45,6 +45,12 @@
         "digest"
       ],
       "minimumReleaseAge": null
+    },
+    {
+      "matchDepTypes": [
+        "overrides"
+      ],
+      "rangeStrategy": "bump"
     }
   ]
 }
