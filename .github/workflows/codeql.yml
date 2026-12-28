@@ -1,0 +1,54 @@
+name: CodeQL
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analys (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  gate:
+    name: Stoppa vid fynd
+    needs: analyze
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: read
+    steps:
+      - name: Kontrollera öppna CodeQL-fynd
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fynd=$(gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts" \
+            -f ref="$GITHUB_REF" -f state=open -f tool_name=CodeQL -f per_page=100 \
+            --jq '.[] | select(
+              (.rule.security_severity_level == "critical") or
+              (.rule.security_severity_level == "high") or
+              (.rule.security_severity_level == null and .rule.severity == "error")
+            ) | "\(.rule.id): \(.html_url)"')
+          if [ -n "$fynd" ]; then
+            echo "$fynd"
+            exit 1
+          fi
