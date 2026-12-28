@@ -9,7 +9,7 @@
     "wrangler": "wrangler"
   },
   "dependencies": {
-    "@cloudflare/playwright": "1.4.0"
+    "@cloudflare/playwright": "1.5.0"
   },
   "devDependencies": {
     "vitest": "5.1.2"
