@@ -228,6 +228,14 @@ Där ett repository använder Zensical:
 - Python och virtuell miljö-basen ska fortfarande komma från Ubuntu APT.
 - Undantaget gäller endast Zensical. Generalisera det inte till andra paket eller verktyg.
 
+### Zizmor-undantaget
+
+Zizmor är ett uttryckligt undantag från APT-kravet, eftersom paketet inte finns i Ubuntu APT.
+
+- Installera det från PyPI i en isolerad virtuell miljö.
+- Lås det i `.github/requirements-zizmor.txt` med exakt version och hash, och installera med `--require-hashes`.
+- Undantaget gäller endast Zizmor. Generalisera det inte till andra paket eller verktyg.
+
 ## Filer och dokumentation
 
 Dokumentationen är uppdelad efter vem den är till för. Skapa inga andra dokumentationsfiler och lägg inga anteckningar, instruktioner, rapporter eller revisionsposter för agenter i repositoryt.
