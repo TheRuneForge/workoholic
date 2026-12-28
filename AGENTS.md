@@ -170,7 +170,7 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 
 ### Var det dokumenteras
 
-- Dokumentera alla granskningsfynd, utredningar, ställningstaganden, åtgärder, valideringsresultat och accepterade risker i kommentarer i samma GitHub-PR.
+- Dokumentera alla granskningsfynd, utredningar, ställningstaganden, åtgärder, valideringsresultat och accepterade risker i kommentarer eller PR-artifacts i samma GitHub-PR.
 - Skapa eller använd inte någon `.md`-fil eller annan repositoryfil som dokumentation eller revisionsunderlag.
 - Underhåll en primär ankarkommentar som enda index och uppdatera den allteftersom fynden fortskrider.
 - Inline-granskningstrådar får innehålla den ursprungliga diskussionen, men ankarkommentaren ska innehålla den samlade dokumentationen och länka till relevant tråd, kontroll, jobb, rapport eller logg.
@@ -179,7 +179,7 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 ### Långa revisionsposter
 
 - Håll ankarkommentaren så kortfattad att den förblir läsbar.
-- Blir dokumentationen för lång för en kommentar, lägg till numrerade fortsättningskommentarer som egna kommentarer på toppnivå i PR-konversationen (till exempel “Audit record – Part 2 of 3”).
+- Blir dokumentationen för lång för en kommentar, lägg till PR-artifacts eller numrerade fortsättningskommentarer som egna kommentarer på toppnivå i PR-konversationen (till exempel “Audit record – Part 2 of 3”).
 - Varje fortsättning ska länka till ankarkommentaren och föregående del.
 - Uppdatera ankarkommentaren med länkar till varje fortsättningsdel och deras ämnen.
 - Vanliga PR-kommentarer är inte nästlade svar. Beskriv dem inte som svar under ankarkommentaren och förlita dig inte på det.
