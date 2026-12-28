@@ -16,8 +16,11 @@
     "DataRunesmith",
     "CampfireQueen"
   ],
+  "platformAutomerge": true,
+  "rebaseWhen": "conflicted",
+  "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "groupName": "security",
+    "enabled": true,
     "labels": [
       "dependencies",
       "security"
@@ -26,12 +29,12 @@
   "packageRules": [
     {
       "matchUpdateTypes": [
+        "major",
         "minor",
         "patch",
         "pin",
         "digest"
       ],
-      "groupName": "minor and patch",
       "automerge": true
     },
     {
@@ -41,14 +44,7 @@
       "matchUpdateTypes": [
         "digest"
       ],
-      "minimumReleaseAge": null,
-      "groupName": "docker digest"
-    },
-    {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "groupName": "github-actions"
+      "minimumReleaseAge": null
     }
   ]
 }

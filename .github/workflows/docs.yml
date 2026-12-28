@@ -1,15 +1,10 @@
 name: Dokumentation
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-    branches: [main]
-  push:
-    branches: [main]
-  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: docs-${{ github.ref }}
@@ -17,8 +12,9 @@ concurrency:
 
 jobs:
   docs-build:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -37,15 +33,13 @@ jobs:
           echo /usr/bin >> "$GITHUB_PATH"
       - run: |
           python3 -m venv .venv-docs
-          .venv-docs/bin/pip install --require-hashes -r requirements-docs.txt
+          .venv-docs/bin/python -m pip install --disable-pip-version-check --require-hashes -r requirements-docs.txt
       - run: .venv-docs/bin/zensical build --clean --strict
-      - uses: actions/upload-pages-artifact@v5.0.0
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: docs-build
     runs-on: ubuntu-latest
     permissions:
