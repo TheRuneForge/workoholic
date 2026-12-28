@@ -89,5 +89,5 @@ CI installerar nodejs 22.22.* och npm 9.2.* från Ubuntu APT. Dokumentationsjobb
 ## Versioner och beroenden
 
 - Commit-typer: `feat`, `fix`, `docs`, `test`, `refactor`, `ci` och `chore`. `!` eller en `BREAKING CHANGE:`-fotnot markerar en brytande ändring.
-- Dependabot kontrollerar `github-actions`, `npm`, `docker`, `docker-compose` och `pip`.
+- Renovate (`.github/renovate.json`) håller GitHub Actions, npm, Docker, Docker Compose och pip uppdaterade. Alla uppdateringar, även major, mergas automatiskt efter sju dagars karenstid (Docker-digest utan karenstid).
 - `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.
