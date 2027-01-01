@@ -5,6 +5,9 @@ on:
     branches-ignore:
       - main
       - 'gh-readonly-queue/**'   # får inte tas bort, annars kan kön bli grön utan tester
+  # Fork-PR:er ger ingen push här. Jobben hoppas över, men CI rapporteras så att PR:en kan köas.
+  pull_request:
+    branches: [main]
   merge_group:
     types: [checks_requested]
 
